@@ -23,6 +23,7 @@ data class Assumptions(
     val timePerMetre: Duration = 800.milliseconds, // 1.25 m/s, a calm walk with a cart
     val timePerPick: Duration = 10.seconds, // find the item, take it, scan it
     val timePerOrder: Duration = 30.seconds, // take an empty box at the start, hand it over at the end
+    val ordersPerBatch: Int = 4, // boxes on the cart, when orders are picked together
 
     // The orders
     val openingHour: Int = 8,
@@ -35,4 +36,8 @@ data class Assumptions(
         require(pickers > 0) { "Nobody would pick the orders" }
         require(maxLinesPerOrder in 1..aisles * positionsPerAisle) { "An order cannot have more lines than there are products" }
     }
+
+    /** How long a picker is busy handling and walking. */
+    fun workTime(orders: Int, items: Int, metres: Int): Duration =
+        timePerOrder * orders + timePerPick * items + timePerMetre * metres
 }

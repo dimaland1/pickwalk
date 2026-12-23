@@ -2,22 +2,32 @@ package warehouse
 
 import kotlin.system.exitProcess
 
-private const val DEFAULT_SEED = 1L
+private val COMPARED_SEEDS = 1L..30L
 
-/** Simulates one day and prints its summary. The only argument is the seed, a whole number. */
+/** Without argument, compares the methods over 30 days. With a seed, details that one day. */
 fun main(args: Array<String>) {
-    val seed = if (args.isEmpty()) DEFAULT_SEED else args.singleOrNull()?.toLongOrNull()
-    if (seed == null) {
-        System.err.println("Expected one whole number, the seed. Got: ${args.joinToString(" ")}")
-        exitProcess(1)
+    val assumptions = Assumptions()
+    if (args.isEmpty()) {
+        printHeader("${COMPARED_SEEDS.count()} simulated days (seeds ${COMPARED_SEEDS.first} to ${COMPARED_SEEDS.last}), ${assumptions.pickers} pickers")
+        print(Comparison(assumptions, COMPARED_SEEDS).asText())
+        return
     }
 
-    val assumptions = Assumptions()
+    val seed = args.singleOrNull()?.toLongOrNull()
+    if (seed == null) {
+        System.err.println("Expected nothing, or one whole number: the seed of the day. Got: ${args.joinToString(" ")}")
+        exitProcess(1)
+    }
+    printHeader("One simulated day, seed $seed, ${assumptions.pickers} pickers")
     val orders = generateOrders(assumptions, seed)
-    val pickedOrders = WarehouseDay(assumptions, orders).run()
+    Method.entries.forEach { method ->
+        println("=== ${method.label(assumptions)} ===")
+        println(DayReport(assumptions, method.simulate(assumptions, orders)).asText())
+    }
+}
 
-    println("One simulated day, seed $seed, ${assumptions.pickers} pickers, one order at a time")
+private fun printHeader(title: String) {
+    println(title)
     println("Every setting is an assumption (see Assumptions.kt), not data from a real warehouse.")
     println()
-    print(DayReport(assumptions, pickedOrders).asText())
 }
