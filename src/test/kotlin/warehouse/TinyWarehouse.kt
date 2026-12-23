@@ -1,5 +1,6 @@
 package warehouse
 
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -26,3 +27,8 @@ val near = Location(aisle = 1, position = 2)
 
 /** 3 m along the front and 1 m up, twice: 8 m, so 30 + 10 + 8 = 48 s of work. */
 val far = Location(aisle = 2, position = 1)
+
+/** The parts of a trip worth checking in most tests. */
+data class TripSummary(val picker: Int, val orders: List<Order>, val startedAt: Duration, val endedAt: Duration, val metres: Int)
+
+fun Trip.summary() = TripSummary(picker, orders, startedAt, endedAt, metres)

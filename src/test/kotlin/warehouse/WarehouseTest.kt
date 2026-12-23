@@ -2,6 +2,7 @@ package warehouse
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.time.Duration
 
 class WarehouseTest {
     private val warehouse = Warehouse(tiny)
@@ -26,23 +27,17 @@ class WarehouseTest {
     }
 
     @Test
+    fun `the path goes through the corners of the corridor`() {
+        assertEquals(listOf(Point(0, 0), Point(3, 0), Point(3, 2)), warehouse.path(Point(0, 1), Point(3, 2)))
+        assertEquals(listOf(Point(3, 0), Point(3, 2)), warehouse.path(warehouse.packingStation, Point(3, 2)))
+    }
+
+    @Test
     fun `the route goes up one aisle and down the next, skipping aisles with nothing to pick`() {
-        val route = warehouse.route(listOf(Location(3, 1), Location(1, 3), Location(3, 4), Location(1, 1)))
+        val order = Order(id = 1, arrivedAt = Duration.ZERO, lines = listOf(Location(3, 1), Location(1, 3), Location(3, 4), Location(1, 1)))
+
+        val route = warehouse.route(order.items()).map { it.location }
 
         assertEquals(listOf(Location(1, 1), Location(1, 3), Location(3, 4), Location(3, 1)), route)
-    }
-
-    @Test
-    fun `a trip starts and ends at the packing station`() {
-        assertEquals(4, warehouse.tripDistance(listOf(near)))
-        assertEquals(8, warehouse.tripDistance(listOf(far)))
-    }
-
-    @Test
-    fun `a trip through three aisles adds up every leg`() {
-        val locations = listOf(Location(1, 1), Location(1, 3), Location(2, 2), Location(2, 4), Location(3, 1))
-
-        // station to 1-1: 1, to 1-3: 2, to 2-4 by the back: 6, to 2-2: 2, to 3-1 by the front: 6, home: 7
-        assertEquals(1 + 2 + 6 + 2 + 6 + 7, warehouse.tripDistance(locations))
     }
 }

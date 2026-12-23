@@ -19,7 +19,7 @@ class ZonedDayTest {
 
         // From aisle 2: 1 m up, 1 m down, 3 m to the station: 30 + 10 + 5 = 45 s. Then 3 m back.
         assertEquals(listOf(PickedOrder(order, startedAt = 0.seconds, readyAt = 45.seconds)), day.pickedOrders)
-        assertEquals(listOf(Trip(picker = 2, listOf(order), startedAt = 0.seconds, endedAt = 48.seconds, metres = 8)), day.trips)
+        assertEquals(listOf(TripSummary(picker = 2, listOf(order), startedAt = 0.seconds, endedAt = 48.seconds, metres = 8)), day.trips.map { it.summary() })
     }
 
     @Test
@@ -32,10 +32,10 @@ class ZonedDayTest {
         // Picker 1: 2 up, 2 down, already at the station: 30 + 10 + 4 = 44 s more.
         assertEquals(
             listOf(
-                Trip(picker = 3, listOf(order), startedAt = 0.seconds, endedAt = 54.seconds, metres = 14),
-                Trip(picker = 1, listOf(order), startedAt = 48.seconds, endedAt = 92.seconds, metres = 4),
+                TripSummary(picker = 3, listOf(order), startedAt = 0.seconds, endedAt = 54.seconds, metres = 14),
+                TripSummary(picker = 1, listOf(order), startedAt = 48.seconds, endedAt = 92.seconds, metres = 4),
             ),
-            day.trips,
+            day.trips.map { it.summary() },
         )
         assertEquals(listOf(PickedOrder(order, startedAt = 0.seconds, readyAt = 92.seconds)), day.pickedOrders)
     }

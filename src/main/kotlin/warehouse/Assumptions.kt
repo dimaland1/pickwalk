@@ -17,12 +17,14 @@ data class Assumptions(
     val positionsPerAisle: Int = 30,
     val metresBetweenAisles: Int = 3,
     val metresBetweenPositions: Int = 1,
+    val aisleRules: AisleRules = AisleRules(),
+    val metresBetweenPickers: Int = 2, // one person and their cart, where nobody can pass
 
     // The people
     val pickers: Int = 4,
     val timePerMetre: Duration = 800.milliseconds, // 1.25 m/s, a calm walk with a cart
     val timePerPick: Duration = 10.seconds, // find the item, take it, scan it
-    val timePerOrder: Duration = 30.seconds, // take an empty box at the start, hand it over at the end
+    val timePerOrder: Duration = 30.seconds, // half to take an empty box, half to hand it over
     val ordersPerBatch: Int = 4, // boxes on the cart, when orders are picked together
 
     // The orders
@@ -33,11 +35,8 @@ data class Assumptions(
 ) {
     init {
         require(aisles > 0 && positionsPerAisle > 0) { "The warehouse needs at least one shelf position" }
+        require(aisles > 1 || !aisleRules.oneWay) { "With a single one-way aisle, nobody could come back" }
         require(pickers > 0) { "Nobody would pick the orders" }
         require(maxLinesPerOrder in 1..aisles * positionsPerAisle) { "An order cannot have more lines than there are products" }
     }
-
-    /** How long a picker is busy handling and walking. */
-    fun workTime(orders: Int, items: Int, metres: Int): Duration =
-        timePerOrder * orders + timePerPick * items + timePerMetre * metres
 }

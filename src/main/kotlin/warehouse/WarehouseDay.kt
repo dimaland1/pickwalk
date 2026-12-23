@@ -2,14 +2,27 @@ package warehouse
 
 import kotlin.time.Duration
 
-/** One walk through the warehouse by one picker. Times are counted from opening. */
+/**
+ * One trip by one picker, from leaving to being free again. The boxes are delivered at
+ * [deliveredAt]; the picker may still have to walk back after that.
+ */
 data class Trip(
     val picker: Int,
     val orders: List<Order>,
-    val startedAt: Duration,
-    val endedAt: Duration,
+    val deliveredAt: Duration,
     val metres: Int,
-)
+    val path: List<Moment>,
+    val picks: List<Pick>,
+) {
+    val startedAt: Duration get() = path.first().time
+    val endedAt: Duration get() = path.last().time
+
+    constructor(picker: Int, orders: List<Order>, walk: Walk) :
+        this(picker, orders, walk.deliveredAt!!, walk.metres, walk.path, walk.picks)
+}
+
+/** An order that had to wait at some place until a picker took it. */
+data class Wait(val order: Order, val place: Point, val from: Duration, val until: Duration)
 
 /** What happened to one order. [startedAt] is when a picker first took it. */
 data class PickedOrder(val order: Order, val startedAt: Duration, val readyAt: Duration) {
@@ -18,7 +31,7 @@ data class PickedOrder(val order: Order, val startedAt: Duration, val readyAt: D
 }
 
 /** Everything that happened in one day. */
-data class DayResult(val trips: List<Trip>, val pickedOrders: List<PickedOrder>)
+data class DayResult(val trips: List<Trip>, val waits: List<Wait>, val pickedOrders: List<PickedOrder>)
 
 /**
  * One day in which any picker can go anywhere. A free picker takes the oldest waiting orders, up
@@ -36,35 +49,32 @@ class WarehouseDay(
         require(ordersPerTrip > 0) { "A picker must take at least one order" }
     }
 
-    private sealed interface Event {
-        data class OrderArrived(val order: Order) : Event
-        data class PickerReturned(val trip: Trip) : Event
-    }
-
     private val warehouse = Warehouse(assumptions)
-    private val simulation = Simulation<Event>()
+    private val simulation = Simulation()
+    private val traffic = Traffic(warehouse, assumptions, simulation)
 
     private val waitingOrders = ArrayDeque<Order>()
     private val freePickers = ArrayDeque((1..assumptions.pickers).toList())
     private val trips = mutableListOf<Trip>()
 
     fun run(): DayResult {
-        orders.forEach { simulation.schedule(it.arrivedAt, Event.OrderArrived(it)) }
-        simulation.run(::handle)
-        return DayResult(
-            trips = trips,
-            pickedOrders = trips.flatMap { trip -> trip.orders.map { PickedOrder(it, trip.startedAt, trip.endedAt) } },
-        )
+        orders.forEach { simulation.schedule(it.arrivedAt) { orderArrives(it) } }
+        simulation.run()
+
+        val pickedOrders = trips.flatMap { trip -> trip.orders.map { PickedOrder(it, trip.startedAt, trip.deliveredAt) } }
+        val waits = pickedOrders.filter { it.waited > Duration.ZERO }
+            .map { Wait(it.order, warehouse.packingStation, from = it.order.arrivedAt, until = it.startedAt) }
+        return DayResult(trips, waits, pickedOrders)
     }
 
-    private fun handle(event: Event) {
-        when (event) {
-            is Event.OrderArrived -> waitingOrders.addLast(event.order)
-            is Event.PickerReturned -> {
-                trips += event.trip
-                freePickers.addLast(event.trip.picker)
-            }
-        }
+    private fun orderArrives(order: Order) {
+        waitingOrders.addLast(order)
+        startNextTrip()
+    }
+
+    private fun pickerReturns(trip: Trip) {
+        trips += trip
+        freePickers.addLast(trip.picker)
         startNextTrip()
     }
 
@@ -73,10 +83,13 @@ class WarehouseDay(
         if (waitingOrders.isEmpty() || freePickers.isEmpty()) return
         val picker = freePickers.removeFirst()
         val taken = List(minOf(ordersPerTrip, waitingOrders.size)) { waitingOrders.removeFirst() }
-        val locations = taken.flatMap { it.lines }
 
-        val metres = warehouse.tripDistance(locations)
-        val endedAt = simulation.now + assumptions.workTime(orders = taken.size, items = locations.size, metres = metres)
-        simulation.schedule(endedAt, Event.PickerReturned(Trip(picker, taken, simulation.now, endedAt, metres)))
+        val plan = Plan(warehouse, start = warehouse.packingStation)
+        plan.takeBoxes(taken.size)
+        warehouse.route(taken.flatMap { it.items() }).forEach(plan::fetch)
+        plan.goTo(warehouse.packingStation)
+        plan.handOver(taken.size)
+
+        traffic.send(plan) { walk -> pickerReturns(Trip(picker, taken, walk)) }
     }
 }

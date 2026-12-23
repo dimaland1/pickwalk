@@ -6,7 +6,9 @@ import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
 
 /** One customer order. [arrivedAt] is the time since opening; each line is one item to fetch. */
-data class Order(val id: Int, val arrivedAt: Duration, val lines: List<Location>)
+data class Order(val id: Int, val arrivedAt: Duration, val lines: List<Location>) {
+    fun items(): List<Item> = lines.map { Item(this, it) }
+}
 
 /**
  * Invents the orders of one day. The same [seed] always gives the same orders.

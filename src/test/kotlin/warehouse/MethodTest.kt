@@ -9,13 +9,13 @@ class MethodTest {
     private val orders = generateOrders(assumptions, seed = 1)
 
     @Test
-    fun `whatever the method, no order is lost and nobody is in two places at once`() {
-        Method.entries.forEach { method ->
-            val day = method.simulate(assumptions, orders)
+    fun `whatever the method and the aisle rules, no order is lost and nobody is in two places at once`() {
+        for (rules in AisleRules.ALL) for (method in Method.entries) {
+            val day = method.simulate(assumptions.copy(aisleRules = rules), orders)
 
-            assertEquals(orders, day.pickedOrders.map { it.order }.sortedBy { it.id }, "$method")
+            assertEquals(orders, day.pickedOrders.map { it.order }.sortedBy { it.id }, "$method, $rules")
             day.trips.groupBy { it.picker }.values.forEach { trips ->
-                trips.zipWithNext().forEach { (trip, next) -> assertTrue(next.startedAt >= trip.endedAt, "$method") }
+                trips.zipWithNext().forEach { (trip, next) -> assertTrue(next.startedAt >= trip.endedAt, "$method, $rules") }
             }
         }
     }

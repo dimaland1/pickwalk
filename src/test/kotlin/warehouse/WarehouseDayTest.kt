@@ -17,10 +17,10 @@ class WarehouseDayTest {
 
         assertEquals(
             listOf(
-                Trip(picker = 1, listOf(first), startedAt = 0.seconds, endedAt = 44.seconds, metres = 4),
-                Trip(picker = 1, listOf(second), startedAt = 44.seconds, endedAt = 92.seconds, metres = 8),
+                TripSummary(picker = 1, listOf(first), startedAt = 0.seconds, endedAt = 44.seconds, metres = 4),
+                TripSummary(picker = 1, listOf(second), startedAt = 44.seconds, endedAt = 92.seconds, metres = 8),
             ),
-            day.trips,
+            day.trips.map { it.summary() },
         )
         assertEquals(PickedOrder(second, startedAt = 44.seconds, readyAt = 92.seconds), day.pickedOrders[1])
         assertEquals(34.seconds, day.pickedOrders[1].waited)
@@ -31,7 +31,7 @@ class WarehouseDayTest {
     fun `with two pickers the second order starts at once`() {
         val day = run(first, second, pickers = 2)
 
-        assertEquals(Trip(picker = 2, listOf(second), startedAt = 10.seconds, endedAt = 58.seconds, metres = 8), day.trips[1])
+        assertEquals(TripSummary(picker = 2, listOf(second), startedAt = 10.seconds, endedAt = 58.seconds, metres = 8), day.trips[1].summary())
     }
 
     @Test
@@ -62,7 +62,7 @@ class WarehouseDayTest {
         // The picker leaves at once with order 1 alone, then takes the two that arrived meanwhile.
         // 2 m to order 3's item, 6 m by the front to order 2's, 4 m home: 12 m.
         // Two orders and two items: 2 x 30 + 2 x 10 + 12 = 92 s, from 44 to 136.
-        assertEquals(Trip(picker = 1, listOf(second, third), startedAt = 44.seconds, endedAt = 136.seconds, metres = 12), day.trips[1])
+        assertEquals(TripSummary(picker = 1, listOf(second, third), startedAt = 44.seconds, endedAt = 136.seconds, metres = 12), day.trips[1].summary())
         assertEquals(listOf(44.seconds, 136.seconds, 136.seconds), day.pickedOrders.map { it.readyAt })
     }
 

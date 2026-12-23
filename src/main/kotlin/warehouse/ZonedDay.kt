@@ -17,21 +17,18 @@ class ZonedDay(private val assumptions: Assumptions, private val orders: List<Or
     }
 
     /** An order on its way. [toPick] holds the items still missing. */
-    private data class Box(val order: Order, val toPick: List<Location>, val firstTakenAt: Duration? = null)
+    private data class Box(val order: Order, val toPick: List<Item>, val firstTakenAt: Duration? = null)
+
+    private data class WaitingBox(val box: Box, val since: Duration)
 
     private class Zone(val picker: Int, val handover: Point) {
-        val waitingBoxes = ArrayDeque<Box>()
+        val waitingBoxes = ArrayDeque<WaitingBox>()
         var pickerIsFree = true
     }
 
-    private sealed interface Event {
-        data class OrderArrived(val order: Order) : Event
-        data class BoxDelivered(val box: Box) : Event
-        data class PickerReturned(val trip: Trip) : Event
-    }
-
     private val warehouse = Warehouse(assumptions)
-    private val simulation = Simulation<Event>()
+    private val simulation = Simulation()
+    private val traffic = Traffic(warehouse, assumptions, simulation)
 
     // Zone 1 is nearest the packing station. Boxes are left in front of the last aisle of a zone,
     // the first one reached when coming from farther away.
@@ -39,62 +36,61 @@ class ZonedDay(private val assumptions: Assumptions, private val orders: List<Or
         Zone(picker = number, handover = warehouse.frontOf(aisles.last()))
     }
     private val trips = mutableListOf<Trip>()
+    private val waits = mutableListOf<Wait>()
     private val pickedOrders = mutableListOf<PickedOrder>()
 
     fun run(): DayResult {
-        orders.forEach { simulation.schedule(it.arrivedAt, Event.OrderArrived(it)) }
-        simulation.run(::handle)
-        return DayResult(trips, pickedOrders)
+        orders.forEach { simulation.schedule(it.arrivedAt) { queue(Box(it, toPick = it.items())) } }
+        simulation.run()
+        return DayResult(trips, waits, pickedOrders)
     }
 
-    private fun handle(event: Event) {
-        when (event) {
-            is Event.OrderArrived -> queue(Box(event.order, toPick = event.order.lines))
-            is Event.BoxDelivered -> {
-                val box = event.box
-                if (box.toPick.isEmpty()) {
-                    pickedOrders += PickedOrder(box.order, startedAt = box.firstTakenAt!!, readyAt = simulation.now)
-                } else {
-                    queue(box)
-                }
-            }
-            is Event.PickerReturned -> {
-                trips += event.trip
-                val zone = zones[event.trip.picker - 1]
-                zone.pickerIsFree = true
-                startNextTrip(zone)
-            }
+    private fun boxIsDelivered(box: Box) {
+        if (box.toPick.isEmpty()) {
+            pickedOrders += PickedOrder(box.order, startedAt = box.firstTakenAt!!, readyAt = simulation.now)
+        } else {
+            queue(box)
         }
+    }
+
+    private fun pickerReturns(zone: Zone, trip: Trip) {
+        trips += trip
+        zone.pickerIsFree = true
+        startNextTrip(zone)
     }
 
     private fun queue(box: Box) {
         val zone = nextZone(box.toPick)
-        zone.waitingBoxes.addLast(box)
+        zone.waitingBoxes.addLast(WaitingBox(box, since = simulation.now))
         startNextTrip(zone)
     }
 
     private fun startNextTrip(zone: Zone) {
         if (!zone.pickerIsFree || zone.waitingBoxes.isEmpty()) return
-        val box = zone.waitingBoxes.removeFirst()
+        val (box, since) = zone.waitingBoxes.removeFirst()
         zone.pickerIsFree = false
+        if (since < simulation.now) waits += Wait(box.order, zone.handover, from = since, until = simulation.now)
 
-        val (here, elsewhere) = box.toPick.partition { zoneNumber(it.aisle) == zone.picker }
+        val (here, elsewhere) = box.toPick.partition { zoneNumber(it.location.aisle) == zone.picker }
         val destination = if (elsewhere.isEmpty()) warehouse.packingStation else nextZone(elsewhere).handover
-        val stops = warehouse.route(here, farAisleFirst = true).map(warehouse::pointOf)
 
-        val metresToDeliver = warehouse.walk(listOf(zone.handover) + stops + destination)
-        val metresBack = warehouse.distance(destination, zone.handover)
-        val deliveredAt = simulation.now + assumptions.workTime(orders = 1, items = here.size, metres = metresToDeliver)
-        val returnedAt = deliveredAt + assumptions.timePerMetre * metresBack
+        val plan = Plan(warehouse, start = zone.handover)
+        plan.takeBoxes(1)
+        warehouse.route(here, farAisleFirst = true).forEach(plan::fetch)
+        plan.goTo(destination)
+        plan.handOver(1)
+        plan.goTo(zone.handover)
 
         val delivered = box.copy(toPick = elsewhere, firstTakenAt = box.firstTakenAt ?: simulation.now)
-        val trip = Trip(zone.picker, listOf(box.order), simulation.now, returnedAt, metresToDeliver + metresBack)
-        simulation.schedule(deliveredAt, Event.BoxDelivered(delivered))
-        simulation.schedule(returnedAt, Event.PickerReturned(trip))
+        traffic.send(
+            plan,
+            onDelivery = { boxIsDelivered(delivered) },
+            onReturn = { walk -> pickerReturns(zone, Trip(zone.picker, listOf(box.order), walk)) },
+        )
     }
 
     /** Boxes travel towards the packing station, so the farthest zone comes first. */
-    private fun nextZone(toPick: List<Location>): Zone = zones[zoneNumber(toPick.maxOf { it.aisle }) - 1]
+    private fun nextZone(toPick: List<Item>): Zone = zones[zoneNumber(toPick.maxOf { it.location.aisle }) - 1]
 
     private fun zoneNumber(aisle: Int): Int = 1 + (aisle - 1) * assumptions.pickers / assumptions.aisles
 }

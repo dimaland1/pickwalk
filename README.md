@@ -28,16 +28,39 @@ One zone per picker, against one order at a time on the same day
 
 **Giving each picker a zone loses on each of them.** An order needs about two zones, so two people handle it one after the other, and each carries the box and walks back. It also has to wait for the picker of its zone, even when another one is free.
 
-This does not mean zones are a bad idea in real warehouses. Here there is no conveyor between zones, pickers handle one box at a time, and nobody ever blocks an aisle, which is one of the problems zones are meant to avoid.
+This does not mean zones are a bad idea in real warehouses. Here there is no conveyor between zones, and pickers handle one box at a time.
+
+### What if the aisles are narrow?
+
+Above, aisles are wide: pickers pass and cross each other freely. The same 30 days can be played with stricter rules. In a narrow aisle nobody passes, so one picker stuck behind another waits. One-way aisles go up and down in turn. And the number of pickers at once in an aisle can be limited, the next one waiting at its entrance.
+
+```
+Orders ready on time, and minutes from arrival to ready
+
+Aisles  Direction  At once      One order at a time  Up to 4 orders a trip    One zone per picker
+wide    free       no limit        90.1%    6.6 min      100.0%    4.2 min       35.7%   42.2 min
+wide    free       2               89.8%    6.7 min      100.0%    4.2 min       35.7%   42.2 min
+any     free       1               75.8%    8.4 min      100.0%    4.6 min       35.7%   42.2 min
+wide    one way    no limit        33.5%   33.1 min       96.9%    7.3 min       19.2%   96.7 min
+wide    one way    2               33.3%   33.5 min       96.6%    7.3 min       19.2%   96.7 min
+any     one way    1               30.0%   41.3 min       92.8%    8.1 min       18.9%   99.4 min
+narrow  one way    no limit        33.2%   33.7 min       96.3%    7.4 min       19.2%   96.8 min
+narrow  one way    2               33.1%   34.0 min       96.2%    7.4 min       19.2%   96.9 min
+```
+
+**Pickers rarely get in each other's way; one-way aisles are what costs.** With only four people in twelve aisles, not being able to pass changes almost nothing. But in a one-way aisle, a single item near the entrance means walking the whole aisle, and often another one to come back. Picking several orders together resists best, because the longer walk is shared.
+
+Zones do not catch up. Their pickers are almost never held up, but congestion was not what made them slow.
 
 ## Run it
 
 You need a JDK 21.
 
 ```
-./gradlew --quiet run             # compare the methods over 30 days
-./gradlew --quiet run --args="1"  # one day in detail, here seed 1
-./gradlew test
+./gradlew --quiet run                  # compare the methods over 30 days
+./gradlew --quiet run --args="1"       # one day in detail, here seed 1
+./gradlew --quiet run --args="aisles"  # compare again with other rules in the aisles
+./gradlew test                         # tests of the simulator
 ```
 
 On Windows, use `.\gradlew` instead of `./gradlew`.
@@ -45,10 +68,11 @@ On Windows, use `.\gradlew` instead of `./gradlew`.
 ## How it works
 
 1. `generateOrders` invents a day's orders from a seed, before anything is simulated. Every method then receives the same list.
-2. `Simulation` keeps a list of future events sorted by time. It takes the next one, moves the clock to it, and handles it. Two events at the same instant are handled in the order they were scheduled.
+2. `Simulation` keeps a list of future events sorted by time. It takes the next one, moves the clock to it, and does what it says. Two events at the same instant are handled in the order they were scheduled.
 3. `WarehouseDay` reacts to two events: an order arrives, a picker returns. After each one, a free picker takes the oldest waiting orders, one or several depending on the method. `ZonedDay` does the same with one queue per zone, and boxes that move from zone to zone.
-4. `Warehouse` computes the walk: the shortest way between two stops, by the front or the back corridor, visiting the aisles in an S-shape.
-5. `DayReport` turns a day into figures, and `Comparison` puts the methods side by side, day by day.
+4. `Warehouse` knows the floor: the shortest way between two stops, by the front or the back corridor, and the S-shaped order in which to visit the aisles. `Plan` lists what a picker sets out to do.
+5. `Traffic` lets the pickers follow their plans under the rules of `AisleRules`, one aisle at a time, and `Walk` records where each of them is and when.
+6. `DayReport` turns a day into figures, and `Comparison` puts the methods side by side, day by day.
 
 The same seed gives the same figures, to the last digit. Tests fix those of seed 1.
 
@@ -59,6 +83,7 @@ All settings are in [`Assumptions.kt`](src/main/kotlin/warehouse/Assumptions.kt)
 | | |
 |---|---|
 | Building | 12 aisles, 3 m apart, 30 positions each, 1 m apart |
+| Aisles | wide, both ways, no limit, unless another rule is chosen; pickers 2 m apart where nobody can pass |
 | Pickers | 4, walking at 1.25 m/s |
 | Work | 10 s per item, 30 s per order, even when orders are picked together |
 | Cart | 4 orders at most, when picking together |
@@ -70,7 +95,9 @@ The values were set so that the busy hours put the pickers under pressure. The p
 
 ## What the model leaves out
 
-- Pickers never get in each other's way, take no breaks and all work at the same speed.
+- Pickers take no breaks and all work at the same speed.
+- The two corridors and the packing station are never crowded, whatever the rules.
+- Pickers follow their route even when the next aisle is busy. A person might fetch another item first.
 - Nothing is ever out of stock.
 - Every product is equally popular. In a real shop, a few products make up most of the orders.
 - The number of orders in each hour is fixed; only their moments and contents change with the seed.
