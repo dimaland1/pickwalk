@@ -1,0 +1,86 @@
+:root { --ink: #f2efe9; --dim: #8b8780; --done: #6b6862; --vest: #ffd21f; --late: #ff4a36; }
+* { box-sizing: border-box; margin: 0; }
+
+html, body {
+  height: 100%;
+  overflow: hidden;
+  background: #000;
+  color: var(--ink);
+  font: 400 15px/1.35 Bahnschrift, "DIN Alternate", Barlow, "Segoe UI", sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+button { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--vest); outline-offset: 4px; border-radius: 2px; }
+
+#scene { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+#scene.clickable { cursor: pointer; }
+
+/* Keeps the text readable when the camera is close. */
+body::before, body::after { content: ""; position: fixed; left: 0; right: 0; height: 170px; pointer-events: none; }
+body::before { top: 0; background: linear-gradient(#000c, #0000); }
+body::after { bottom: 0; background: linear-gradient(#0000, #000d 45%); }
+
+#message { position: fixed; inset: 0; z-index: 2; display: grid; place-items: center; padding: 32px; color: var(--dim); font-size: 18px; text-align: center; pointer-events: none; }
+#message:empty { display: none; }
+
+#clock { position: fixed; left: 32px; top: 24px; z-index: 1; font-size: 64px; line-height: 1; letter-spacing: -.02em; pointer-events: none; }
+
+#back { position: fixed; right: 82px; top: 32px; z-index: 1; color: var(--dim); font-size: 17px; visibility: hidden; opacity: 0; transition: opacity .4s; }
+#back:hover { color: var(--ink); }
+.close #back { visibility: visible; opacity: 1; }
+
+#gear { position: fixed; right: 26px; top: 26px; z-index: 3; display: grid; place-items: center; width: 36px; height: 36px; }
+#gear svg { width: 24px; height: 24px; fill: var(--dim); transition: fill .3s, transform .5s; }
+#gear:hover svg, #gear[aria-expanded=true] svg { fill: var(--ink); }
+#gear[aria-expanded=true] svg { transform: rotate(45deg); }
+
+#rules { position: fixed; right: 92px; top: 18px; z-index: 2; display: flex; gap: 40px; visibility: hidden; opacity: 0; transition: opacity .3s, visibility .3s; }
+#rules.open { visibility: visible; opacity: 1; }
+#rules h2 { color: var(--dim); font-size: 14px; font-weight: 400; }
+#rules div { display: flex; gap: 16px; }
+.close #rules { right: 244px; }
+#rules button { padding: 3px 0; color: var(--done); font-size: 18px; transition: color .3s; }
+#rules button:hover { color: var(--ink); }
+#rules button[aria-pressed=true] { color: var(--vest); }
+
+.name { position: fixed; left: 0; top: 0; z-index: 1; white-space: nowrap; transition: opacity .4s; }
+.name b { display: block; margin-bottom: 2px; font-size: 20px; font-weight: 600; }
+.name span { color: var(--dim); font-size: 16px; }
+.name .late { margin-left: 6px; color: var(--late); }
+.name.hidden { visibility: hidden; opacity: 0; }
+
+#details { position: fixed; right: 32px; top: 50%; z-index: 1; width: 270px; transform: translateY(-50%); opacity: 0; transition: opacity .3s; pointer-events: none; }
+#details.open { opacity: 1; }
+#details h2 { margin-bottom: 4px; font-size: 26px; font-weight: 600; line-height: 1.1; }
+#details p { margin-bottom: 16px; color: var(--dim); }
+#details p.late { color: var(--late); }
+#details ol { margin-bottom: 16px; padding: 0; list-style: none; }
+#details li { display: flex; justify-content: space-between; padding: 5px 0; }
+#details li.done { color: var(--done); }
+#details li.next { color: var(--vest); }
+
+#bar { position: fixed; left: 32px; right: 32px; bottom: 20px; z-index: 1; display: flex; gap: 24px; align-items: center; height: 92px; }
+#play { flex: none; display: grid; place-items: center; width: 48px; height: 48px; }
+#play svg { width: 26px; height: 26px; fill: var(--ink); }
+#timeline { position: relative; flex: 1; height: 100%; }
+#timeline > * { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; }
+#timeline input { z-index: 1; opacity: 0; cursor: ew-resize; }
+#timeline input:focus-visible + canvas { outline: 2px solid var(--vest); outline-offset: 4px; }
+
+@media (max-width: 940px) {
+  #rules, .close #rules { left: 0; right: 0; top: 0; flex-direction: column; gap: 10px; padding: 84px 20px 28px; background: linear-gradient(#000 88%, #0000); }
+}
+
+@media (max-width: 760px) {
+  #clock { left: 20px; top: 18px; font-size: 44px; }
+  #back { right: 64px; top: 28px; font-size: 15px; }
+  #gear { right: 14px; top: 20px; }
+  .name b { font-size: 16px; }
+  .name span { font-size: 14px; }
+  #bar { left: 16px; right: 16px; bottom: 12px; gap: 10px; height: 76px; }
+  #details { left: 20px; right: 20px; top: auto; bottom: 100px; width: auto; padding: 14px 0; transform: none; background: #000d; }
+  #details h2 { font-size: 21px; }
+  #details p, #details ol { margin-bottom: 8px; }
+  #details li { padding: 2px 0; }
+}

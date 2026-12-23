@@ -2,7 +2,9 @@
 
 A small warehouse simulator in Kotlin. Pickers walk through the aisles to fetch customer orders. The program plays whole days with different ways of organising the pickers, on exactly the same orders, and measures the orders ready on time, the distance walked and the time an order takes.
 
-The simulation engine is written here, in under forty lines, without a simulation library. The project has no runtime dependency beyond the Kotlin standard library.
+![Three warehouses seen from above. Late orders pile up in red in the third one.](docs/view.png)
+
+The simulation engine is written here, in under forty lines, without a simulation library. The simulator needs nothing beyond the Kotlin standard library and the JDK; the 3D page uses Three.js.
 
 ## Result
 
@@ -60,10 +62,22 @@ You need a JDK 21.
 ./gradlew --quiet run                  # compare the methods over 30 days
 ./gradlew --quiet run --args="1"       # one day in detail, here seed 1
 ./gradlew --quiet run --args="aisles"  # compare again with other rules in the aisles
+./gradlew --quiet run --args="view"    # watch one day at http://localhost:8000
 ./gradlew test                         # tests of the simulator
+node --test "web/*.test.js"            # tests of the page, needs Node 22
 ```
 
 On Windows, use `.\gradlew` instead of `./gradlew`.
+
+## The 3D view
+
+The three methods play the same day side by side, ten times faster than real time. Orders waiting for a picker pile up at the front, and turn red once they are late. Click a warehouse to get closer, then a picker to see the order, the route and the shelves still to visit. Drag the bar at the bottom to move through the day.
+
+The gear opens the rules of the aisles: wide or narrow, free or one way, how many people at once. The same day starts again from the same moment with the new rule.
+
+The page decides nothing: it replays files written by the simulator, one for each set of rules, which record where each picker is and when. It shows seed 22, the day closest to the average of the 30 for one order at a time; `--args="view 7"` shows another one.
+
+Pickers may be drawn on top of each other. In a wide aisle they are free to cross, and people are drawn larger than life to be seen from above.
 
 ## How it works
 
@@ -73,6 +87,7 @@ On Windows, use `.\gradlew` instead of `./gradlew`.
 4. `Warehouse` knows the floor: the shortest way between two stops, by the front or the back corridor, and the S-shaped order in which to visit the aisles. `Plan` lists what a picker sets out to do.
 5. `Traffic` lets the pickers follow their plans under the rules of `AisleRules`, one aisle at a time, and `Walk` records where each of them is and when.
 6. `DayReport` turns a day into figures, and `Comparison` puts the methods side by side, day by day.
+7. `DayFile` writes a day for the page in `web/`. There, `playback.js` finds what is happening at a given moment, and the other files draw it.
 
 The same seed gives the same figures, to the last digit. Tests fix those of seed 1.
 
@@ -105,7 +120,6 @@ The values were set so that the busy hours put the pickers under pressure. The p
 
 ## Next
 
-- An animated view of a day in the browser.
 - What happens when more orders come in than the pickers can handle.
 
 ## Authorship

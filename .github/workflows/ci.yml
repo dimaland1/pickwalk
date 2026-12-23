@@ -1,6 +1,6 @@
 name: CI
 
-on: [push, pull_request]
+on: [push, pull_request, workflow_dispatch]
 
 jobs:
   test:
@@ -14,3 +14,23 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
       - run: ./gradlew build
       - run: ./gradlew --quiet run
+      - run: node --test "web/*.test.js"
+      - run: ./gradlew --quiet run --args="export"
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: web
+
+  # Puts the 3D view online, with the day the simulator has just written, if the repository has a site.
+  publish:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.event.repository.has_pages
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
