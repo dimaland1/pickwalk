@@ -1,4 +1,4 @@
-// Reads a day written by the simulator (DayFile.kt) and says what is happening at any moment.
+// Reads a day written by the simulator (DayJson.kt) and says what is happening at any moment.
 // Nothing here draws. Times are in milliseconds since opening, distances in metres.
 
 export const MINUTE = 60_000
@@ -16,7 +16,7 @@ export function prepare(day) {
     })
     const becameLate = method.readyAt.map((ready, i) => [ready, deadline(i + 1)])
       .filter(([ready, limit]) => ready > limit).map(([, limit]) => limit)
-    return { name: method.name, waits, pickers, becameLate }
+    return { name: method.name, trips: method.trips, waits, pickers, becameLate }
   })
   return {
     ...day,
@@ -26,6 +26,16 @@ export function prepare(day) {
     backCorridor: (day.positionsPerAisle + 1) * day.metresBetweenPositions,
     end: Math.max(...day.methods.flatMap(method => method.readyAt)) + 2 * MINUTE,
   }
+}
+
+/** How many items were taken at each position in the day: aisle, position, items. Every method fetches the same ones. */
+export function salesByPosition(method) {
+  const sales = new Map()
+  for (const trip of method.trips) for (const [, aisle, position] of trip.picks) {
+    const key = `${aisle}/${position}`
+    sales.set(key, (sales.get(key) ?? 0) + 1)
+  }
+  return [...sales].map(([key, items]) => [...key.split('/').map(Number), items])
 }
 
 /** The trip a picker is on, or null when the picker is free. */
@@ -69,5 +79,5 @@ export function queueCurve(method, end) {
 
 export function clock(now, openingHour) {
   const minutes = Math.floor(now / MINUTE) + openingHour * 60
-  return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
+  return `${String(Math.floor(minutes / 60) % 24).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
 }

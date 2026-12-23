@@ -1,8 +1,8 @@
 import * as THREE from 'three'
 import { OverheadCamera } from './camera.js'
-import { activityAt, clock, lateCount, prepare, waitingAt, HOUR, MINUTE } from './playback.js'
+import { activityAt, clock, lateCount, prepare, salesByPosition, waitingAt, HOUR, MINUTE } from './playback.js'
 import { createLights, WarehouseView } from './scene.js'
-import { CHOICES, choose, DEFAULT_SETTINGS, forSimulator } from './settings.js'
+import { CHOICES, choose, DEFAULT_SETTINGS } from './settings.js'
 import { simulate } from './simulator.js'
 import { Timeline } from './timeline.js'
 
@@ -14,14 +14,10 @@ const $ = selector => document.querySelector(selector)
 const prefersStillness = matchMedia('(prefers-reduced-motion: reduce)').matches
 
 let settings = DEFAULT_SETTINGS
-let day = await play(settings).catch(error => {
+let day = await simulate(settings).then(prepare).catch(error => {
   $('#message').textContent = 'The simulator could not start. It needs a recent browser.'
   throw error
 })
-
-async function play(settings) {
-  return prepare(await simulate(forSimulator(settings)))
-}
 
 // ---------- what is on screen
 
@@ -54,6 +50,7 @@ let now = Math.min(day.end, Math.max(0, (START_CLOCK - day.openingHour) * HOUR))
 let playing = !prefersStillness
 let close = null // index of the warehouse seen from close, or null for all of them
 let chosen = null // the picker whose trip is shown
+let heatMap = false // whether the shelves show what sells
 
 function lookAt(index) {
   close = index
@@ -73,8 +70,9 @@ function lookAt(index) {
 async function change(newSettings) {
   settings = newSettings
   showSettings()
-  const newDay = await play(newSettings)
+  const newDay = prepare(await simulate(newSettings, progress => { if (settings === newSettings) showSearch(progress) }))
   if (settings !== newSettings) return // another click came first
+  $('#search').classList.remove('open')
   day = newDay
   now = Math.min(now, day.end)
   shownTime = -Infinity
@@ -87,11 +85,31 @@ async function change(newSettings) {
   })
   timeline.play(day)
   timeline.drawCurves(close)
+  colourShelves()
+}
+
+/** The simulator is swapping products to shorten the walks: show them moving. */
+function showSearch({ metresPerOrder, sales }) {
+  warehouses.forEach(warehouse => warehouse.colourShelves(sales))
+  $('#search').classList.add('open')
+  setText($('#search'), `Swapping products: ${metresPerOrder.toFixed(1)} m per order`)
+}
+
+function colourShelves() {
+  const sales = heatMap ? salesByPosition(day.methods[0]) : null
+  warehouses.forEach(warehouse => warehouse.colourShelves(sales))
+}
+
+function showHeatMap(shown) {
+  heatMap = shown
+  colourShelves()
+  showSettings()
 }
 
 function showSettings() {
   $('#settings').querySelectorAll('button[data-key]').forEach(button => {
-    button.setAttribute('aria-pressed', settings[button.dataset.key] === button.dataset.value)
+    const { key, value } = button.dataset
+    button.setAttribute('aria-pressed', (key === 'heat' ? String(heatMap) : settings[key]) === value)
   })
   setText($('#day'), `Day ${settings.day}`)
 }
@@ -240,9 +258,12 @@ function addGroup(title, buttons) {
   return heading
 }
 for (const { key, title, options } of CHOICES) {
-  addGroup(title, Object.keys(options).map(value =>
-    ({ text: options[value], data: { key, value }, onclick: () => change(choose(settings, key, value)) })))
+  const buttons = Object.keys(options).map(value =>
+    ({ text: options[value], data: { key, value }, onclick: () => change(choose(settings, key, value)) }))
+  addGroup(title, buttons).parentElement.id = `choose-${key}`
 }
+addGroup('Heat map', [['Off', false], ['On', true]].map(([text, shown]) =>
+  ({ text, data: { key: 'heat', value: shown }, onclick: () => showHeatMap(shown) })))
 addGroup('', [{ text: 'Another day', onclick: () => change({ ...settings, day: settings.day + 1 }) }]).id = 'day'
 showSettings()
 $('#gear').onclick = () => openSettings(!$('#settings').classList.contains('open'))

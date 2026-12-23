@@ -42,8 +42,9 @@ export class Timeline {
     pen.font = `13px ${getComputedStyle(document.body).fontFamily}`
     pen.fillText(`Orders waiting, up to ${this.highest}`, 0, 13)
     pen.textAlign = 'center'
-    for (let hour = 0; hour * HOUR < this.day.end; hour += width < 500 ? 2 : 1) {
-      pen.fillText(`${this.day.openingHour + hour}:00`, Math.min(width - 18, Math.max(16, x(hour * HOUR))), height - 4)
+    const step = Math.ceil(48 / x(HOUR)) // hours between two labels, so that they never touch
+    for (let hour = 0; hour * HOUR < this.day.end; hour += step) {
+      pen.fillText(`${(this.day.openingHour + hour) % 24}:00`, Math.min(width - 18, Math.max(16, x(hour * HOUR))), height - 4)
     }
   }
 

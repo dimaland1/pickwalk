@@ -6,6 +6,10 @@ const CARDBOARD = new THREE.Color(0xc08a52)
 const LATE = new THREE.Color(0xff3a26)
 const GOODS = [0x5d5145, 0x51473d, 0x4a4c50, 0x635748, 0x44464a].map(color => new THREE.Color(color))
 
+// From a position nobody visits to one emptied forty times a day.
+const HEAT = [0x14161a, 0x3d2c14, 0x9a5a12, 0xffc21f, 0xfff3c4].map(color => new THREE.Color(color))
+const HOTTEST = 40
+
 const material = (color, more) => new THREE.MeshStandardMaterial({ color, roughness: .85, ...more })
 const glowing = color => material(color, { emissive: color, emissiveIntensity: .2 })
 const materials = {
@@ -78,7 +82,7 @@ export class WarehouseView {
 
   addShelves() {
     const { aisles, positionsPerAisle, metresBetweenAisles, metresBetweenPositions } = this.day
-    const goods = new THREE.InstancedMesh(cube, material(0xffffff), aisles * positionsPerAisle * 2)
+    const goods = this.goods = new THREE.InstancedMesh(cube, material(0xffffff), aisles * positionsPerAisle * 2)
     goods.castShadow = goods.receiveShadow = true
     const matrix = new THREE.Matrix4()
     let index = 0
@@ -90,12 +94,25 @@ export class WarehouseView {
           const height = .35 + scatter(index) * .55
           matrix.makeScale(.5, height, .8 * metresBetweenPositions).setPosition(x, .9 + height / 2, this.sceneZ(position * metresBetweenPositions))
           goods.setMatrixAt(index, matrix)
-          goods.setColorAt(index, GOODS[Math.floor(scatter(index + .5) * GOODS.length)])
           index++
         }
       }
     }
     this.root.add(goods)
+    this.colourShelves(null)
+  }
+
+  /** Shows how much each position sells, given as [aisle, position, items a day], or plain goods for null. */
+  colourShelves(sales) {
+    const { positionsPerAisle } = this.day, count = this.goods.count
+    for (let index = 0; index < count; index++) {
+      this.goods.setColorAt(index, sales ? HEAT[0] : GOODS[Math.floor(scatter(index + .5) * GOODS.length)])
+    }
+    for (const [aisle, position, items] of sales ?? []) {
+      const left = (aisle - 1) * 2 * positionsPerAisle + position - 1
+      for (const index of [left, left + positionsPerAisle]) this.goods.setColorAt(index, heatOf(items))
+    }
+    this.goods.instanceColor.needsUpdate = true
   }
 
   /** Moves everything to this moment. [ease] goes from 0 (stay) to 1 (jump there). */
@@ -148,6 +165,13 @@ export class WarehouseView {
 }
 
 const SHELF_OFFSET = 1.18 // from the middle of the aisle
+
+/** A square root, so that ordinary products can still be told apart below the best sellers. */
+function heatOf(items) {
+  const heat = Math.sqrt(Math.min(1, items / HOTTEST)) * (HEAT.length - 1)
+  const step = Math.min(HEAT.length - 2, Math.floor(heat))
+  return HEAT[step].clone().lerp(HEAT[step + 1], heat - step)
+}
 
 /** A number from 0 to 1 that looks random but is the same at every visit. */
 const scatter = n => { const wave = Math.sin(n * 12.9898) * 43758.5453; return wave - Math.floor(wave) }

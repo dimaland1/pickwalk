@@ -31,12 +31,16 @@ data class Assumptions(
     val openingHour: Int = 8,
     val ordersPerHour: List<Int> = listOf(40, 60, 80, 110, 90, 60, 60, 40),
     val maxLinesPerOrder: Int = 5,
+    val demand: Demand = Demand.EQUAL,
     val promisedWithin: Duration = 15.minutes,
 ) {
     init {
         require(aisles > 0 && positionsPerAisle > 0) { "The warehouse needs at least one shelf position" }
         require(aisles > 1 || !aisleRules.oneWay) { "With a single one-way aisle, nobody could come back" }
         require(pickers > 0) { "Nobody would pick the orders" }
-        require(maxLinesPerOrder in 1..aisles * positionsPerAisle) { "An order cannot have more lines than there are products" }
+        require(maxLinesPerOrder in 1..products) { "An order cannot have more lines than there are products" }
     }
+
+    /** One product for each position. */
+    val products: Int get() = aisles * positionsPerAisle
 }

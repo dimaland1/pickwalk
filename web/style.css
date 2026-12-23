@@ -27,20 +27,21 @@ body::after { bottom: 0; height: 170px; background: linear-gradient(#0000, #000d
 
 #clock { position: fixed; left: 32px; top: 24px; z-index: 1; font-size: 64px; line-height: 1; letter-spacing: -.02em; pointer-events: none; }
 
-#back { position: fixed; right: 82px; top: 32px; z-index: 1; color: var(--dim); font-size: 17px; visibility: hidden; opacity: 0; transition: opacity .4s; }
+#back { position: fixed; right: 82px; top: 32px; z-index: 3; color: var(--dim); font-size: 17px; visibility: hidden; opacity: 0; transition: opacity .4s; }
 #back:hover { color: var(--ink); }
 .close #back { visibility: visible; opacity: 1; }
+.close:has(#settings.open) #back { right: 32px; top: 150px; }
 
 #gear { position: fixed; right: 26px; top: 26px; z-index: 3; display: grid; place-items: center; width: 36px; height: 36px; }
 #gear svg { width: 24px; height: 24px; fill: var(--dim); transition: fill .3s, transform .5s; }
 #gear:hover svg, #gear[aria-expanded=true] svg { fill: var(--ink); }
 #gear[aria-expanded=true] svg { transform: rotate(45deg); }
 
-#settings { position: fixed; right: 92px; top: 18px; z-index: 2; display: grid; grid-template-columns: repeat(4, auto); gap: 18px 40px; visibility: hidden; opacity: 0; transition: opacity .3s, visibility .3s; }
+#settings { position: fixed; right: 92px; top: 18px; z-index: 2; display: grid; grid-template-columns: repeat(6, auto); gap: 18px 30px; visibility: hidden; opacity: 0; transition: opacity .3s, visibility .3s; }
 #settings.open { visibility: visible; opacity: 1; }
 #settings h2 { color: var(--dim); font-size: 14px; font-weight: 400; }
-#settings div { display: flex; gap: 16px; }
-.close #settings { right: 244px; }
+#settings div { display: flex; flex-wrap: wrap; gap: 0 16px; }
+#choose-storage { grid-column: span 4; }
 #settings button { padding: 3px 0; color: var(--done); font-size: 18px; transition: color .3s; }
 #settings button:hover { color: var(--ink); }
 #settings button[aria-pressed=true] { color: var(--vest); }
@@ -69,11 +70,18 @@ body::after { bottom: 0; height: 170px; background: linear-gradient(#0000, #000d
 #timeline input { z-index: 1; opacity: 0; cursor: ew-resize; }
 #timeline input:focus-visible + canvas { outline: 2px solid var(--vest); outline-offset: 4px; }
 
-@media (max-width: 940px) {
-  #settings, .close #settings { left: 0; right: 0; top: 0; grid-template-columns: auto auto; justify-content: start; gap: 14px 36px; padding: 84px 20px 28px; background: linear-gradient(#000 88%, #0000); }
+@media (max-width: 1240px) {
+  #settings { left: 0; right: 0; top: 0; grid-template-columns: repeat(6, auto); justify-content: start; gap: 14px 30px; padding: 104px 32px 28px; background: linear-gradient(#000 88%, #0000); }
+  .close:has(#settings.open) #back { right: 82px; top: 32px; }
+}
+
+@media (max-width: 1000px) {
+  #settings { grid-template-columns: auto auto; }
+  #choose-storage { grid-column: span 2; }
 }
 
 @media (max-width: 760px) {
+  #settings { gap: 12px 36px; padding: 76px 20px 28px; }
   #clock { left: 20px; top: 18px; font-size: 44px; }
   #back { right: 64px; top: 28px; font-size: 15px; }
   #gear { right: 14px; top: 20px; }
@@ -85,3 +93,6 @@ body::after { bottom: 0; height: 170px; background: linear-gradient(#0000, #000d
   #details p, #details ol { margin-bottom: 8px; }
   #details li { padding: 2px 0; }
 }
+
+#search { position: fixed; left: 50%; bottom: 128px; z-index: 1; transform: translateX(-50%); font-size: 20px; white-space: nowrap; opacity: 0; transition: opacity .3s; pointer-events: none; }
+#search.open { opacity: 1; }

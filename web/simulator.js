@@ -1,19 +1,26 @@
 // Runs the Kotlin simulator beside the page, in a worker, so that the picture never freezes while it computes.
+import { forSimulator } from './settings.js'
 
 const worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' })
-const waiting = []
+const requests = new Map()
+let lastId = 0
 
-// The worker answers in the order it was asked.
-worker.onmessage = ({ data }) => {
-  const { resolve, reject } = waiting.shift()
-  if (data.error) reject(new Error(data.error)); else resolve(data.day)
+worker.onmessage = ({ data: { id, progress, day, error } }) => {
+  const { resolve, reject, onProgress } = requests.get(id)
+  if (progress) { onProgress(progress); return }
+  requests.delete(id)
+  if (error) reject(new Error(error)); else resolve(day)
 }
-worker.onerror = event => { waiting.splice(0).forEach(({ reject }) => reject(new Error(event.message))) }
+worker.onerror = event => {
+  requests.forEach(({ reject }) => reject(new Error(event.message)))
+  requests.clear()
+}
 
-/** Plays one day with every method. Takes what forSimulator() gives. */
-export function simulate(settings) {
+/** Plays one day with every method. If a better storage must be found first, [onProgress] hears about the search. */
+export function simulate(settings, onProgress) {
   return new Promise((resolve, reject) => {
-    waiting.push({ resolve, reject })
-    worker.postMessage(settings)
+    const id = ++lastId
+    requests.set(id, { resolve, reject, onProgress })
+    worker.postMessage({ id, settings: forSimulator(settings), search: settings.storage === 'IMPROVED', oneWay: settings.direction === 'oneway' })
   })
 }

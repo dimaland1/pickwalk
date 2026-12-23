@@ -6,8 +6,8 @@ import kotlin.time.Duration
  * One day, played with every method, as JSON for the page in web/. The page only draws what is
  * written here: it decides nothing. Times are in milliseconds since opening, distances in metres.
  */
-fun dayAsJson(assumptions: Assumptions, seed: Long): String {
-    val orders = generateOrders(assumptions, seed)
+fun dayAsJson(assumptions: Assumptions, seed: Long, storage: Storage = Storage.asNumbered(assumptions)): String {
+    val orders = generateOrders(assumptions, seed, storage)
     return obj(
         "openingHour" to assumptions.openingHour,
         "promisedWithin" to millis(assumptions.promisedWithin),
@@ -19,6 +19,17 @@ fun dayAsJson(assumptions: Assumptions, seed: Long): String {
         "ordersPerBatch" to assumptions.ordersPerBatch,
         "arrivals" to list(orders) { millis(it.arrivedAt) },
         "methods" to list(Method.entries) { method -> methodAsJson(method.label(assumptions), method.simulate(assumptions, orders)) },
+    )
+}
+
+/** Where the search for a better storage stands: the metres per past order, and what each position sells in a day. */
+fun searchAsJson(done: Boolean, metresPerOrder: Double, past: List<Basket>, storage: Storage, days: Int): String {
+    val sales = past.flatMap { it.products }.groupingBy(storage::locationOf).eachCount()
+    return obj(
+        "done" to done,
+        "metresPerOrder" to metresPerOrder,
+        // aisle, position, items a day
+        "sales" to list(sales.entries.toList()) { (place, sold) -> list(listOf(place.aisle, place.position, sold.toDouble() / days)) },
     )
 }
 

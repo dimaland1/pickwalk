@@ -34,6 +34,12 @@ kotlin {
     }
 }
 
+// Kotlin 2.5.0 leaves an old pickwalk.mjs there, without the functions exported since then.
+tasks.named("compileProductionLibraryKotlinWasmJsOptimize") {
+    val optimized = layout.buildDirectory.dir("compileSync/wasmJs/main/productionLibrary/optimized")
+    doFirst { optimized.get().asFile.listFiles()?.forEach { it.delete() } }
+}
+
 val page = tasks.register<Sync>("page") {
     group = "build"
     description = "Puts the page and the simulator together in build/page"

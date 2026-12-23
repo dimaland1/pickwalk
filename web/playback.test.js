@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { activityAt, clock, corners, lateCount, positionAt, prepare, queueCurve, tripAt, waitingAt, MINUTE } from './playback.js'
+import { activityAt, clock, corners, lateCount, positionAt, prepare, queueCurve, salesByPosition, tripAt, waitingAt, MINUTE } from './playback.js'
 
 // One picker, two orders. The second waits a minute and a half, and is ready after its deadline.
 const trip = {
@@ -48,4 +48,10 @@ test('standing still adds no corner', () => {
 test('the clock starts at the opening hour', () => {
   assert.equal(clock(0, 8), '08:00')
   assert.equal(clock(4 * 60 * MINUTE + 59_999, 8), '12:00')
+  assert.equal(clock(17 * 60 * MINUTE, 8), '01:00') // the pickers finish after midnight
+})
+
+test('the heat map counts the items taken at each position', () => {
+  const trips = [{ picks: [[10, 1, 2], [20, 3, 4]] }, { picks: [[30, 1, 2]] }]
+  assert.deepEqual(salesByPosition({ trips }), [[1, 2, 2], [3, 4, 1]])
 })

@@ -1,11 +1,25 @@
-// Loading the simulator takes a moment. Listen at once, or the first message would be lost meanwhile.
-const engine = import('./engine/pickwalk.mjs')
+const STEP = 70 // milliseconds during which each step of the search stays on screen, at least
 
-onmessage = async ({ data: settings }) => {
+// Loading the simulator takes a moment. Listen at once, or the first message would be lost meanwhile.
+// Another request may be answered during the pauses of a search, so every answer carries its number.
+const engine = import('./engine/pickwalk.mjs')
+const searched = new Set() // directions for which a better storage was already looked for
+
+onmessage = async ({ data: { id, settings, search, oneWay } }) => {
   try {
-    const { playDay } = await engine
-    postMessage({ day: JSON.parse(playDay(...settings)) })
+    const { playDay, searchStorage } = await engine
+    if (search && !searched.has(oneWay)) {
+      let progress
+      do {
+        const shown = new Promise(resolve => setTimeout(resolve, STEP))
+        progress = JSON.parse(searchStorage(oneWay))
+        postMessage({ id, progress })
+        await shown
+      } while (!progress.done)
+      searched.add(oneWay)
+    }
+    postMessage({ id, day: JSON.parse(playDay(...settings)) })
   } catch (error) {
-    postMessage({ error: String(error) })
+    postMessage({ id, error: String(error) })
   }
 }

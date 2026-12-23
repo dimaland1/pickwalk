@@ -37,3 +37,11 @@ test('the simulator accepts whatever a visitor can click', async () => {
     assert.ok(day.methods.every(method => method.readyAt.length === day.arrivals.length))
   }
 })
+
+test('the search for a better storage ends with shorter walks', async () => {
+  const { searchStorage } = await import('../build/page/engine/pickwalk.mjs')
+  const steps = [JSON.parse(searchStorage(true))]
+  while (!steps.at(-1).done) steps.push(JSON.parse(searchStorage(true)))
+  assert.ok(steps.at(-1).metresPerOrder < steps[0].metresPerOrder * .6)
+  assert.ok(steps.every(({ sales }) => sales.length === steps[0].sales.length))
+})
