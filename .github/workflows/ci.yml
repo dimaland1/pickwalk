@@ -12,15 +12,14 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v6
-      - run: ./gradlew build
-      - run: ./gradlew --quiet run
+      - run: ./gradlew build page
+      - run: ./gradlew --quiet runJvm
       - run: node --test "web/*.test.js"
-      - run: ./gradlew --quiet run --args="export"
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: web
+          path: build/page
 
-  # Puts the 3D view online, with the day the simulator has just written, if the repository has a site.
+  # Puts the 3D view online, with the simulator inside, if the repository has a site.
   publish:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.event.repository.has_pages
     needs: test

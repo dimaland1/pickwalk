@@ -82,8 +82,8 @@ class Warehouse(private val assumptions: Assumptions) {
      */
     fun route(items: List<Item>, farAisleFirst: Boolean = false): List<Item> =
         items.groupBy { it.location.aisle }
-            .toSortedMap(if (farAisleFirst) reverseOrder() else naturalOrder())
             .entries
+            .sortedBy { (aisle, _) -> if (farAisleFirst) -aisle else aisle }
             .flatMapIndexed { index, (aisle, sameAisle) ->
                 val goingUp = if (oneWay) goesUp(aisle) else index % 2 == 0
                 if (goingUp) sameAisle.sortedBy { it.location.position } else sameAisle.sortedByDescending { it.location.position }

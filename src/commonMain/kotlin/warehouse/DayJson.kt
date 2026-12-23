@@ -1,27 +1,11 @@
 package warehouse
 
-import java.io.File
 import kotlin.time.Duration
 
 /**
- * Writes one day as JSON for the page in web/: one file for each rule of the aisles, with every
- * method in it. The page only replays these files: it decides nothing. Times are in milliseconds
- * since opening, distances in metres.
+ * One day, played with every method, as JSON for the page in web/. The page only draws what is
+ * written here: it decides nothing. Times are in milliseconds since opening, distances in metres.
  */
-fun writeDayFiles(folder: File, assumptions: Assumptions, seed: Long) {
-    folder.mkdirs()
-    AisleRules.ALL.forEach { rules ->
-        File(folder, fileName(rules)).writeText(dayAsJson(assumptions.copy(aisleRules = rules), seed))
-    }
-}
-
-/** For example wide-free-any.json, or narrow-oneway-2.json. The page builds the same names. */
-fun fileName(rules: AisleRules): String {
-    val width = if (rules.canPass) "wide" else "narrow"
-    val direction = if (rules.oneWay) "oneway" else "free"
-    return "$width-$direction-${rules.maxPickers ?: "any"}.json"
-}
-
 fun dayAsJson(assumptions: Assumptions, seed: Long): String {
     val orders = generateOrders(assumptions, seed)
     return obj(

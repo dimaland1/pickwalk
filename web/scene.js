@@ -11,8 +11,12 @@ const glowing = color => material(color, { emissive: color, emissiveIntensity: .
 const materials = {
   floor: material(0x121315), rack: material(0x33363b), station: glowing(0xe9e3d6), vest: glowing(VEST),
   skin: material(0xd9a27e), trousers: material(0x3d4c74), helmet: material(0xf4f1ea), cart: material(0xb9bdc4, { metalness: .3 }),
+  box: material(0xffffff), freshBox: material(CARDBOARD), lateBox: material(LATE), hidden: new THREE.MeshBasicMaterial({ visible: false }),
 }
 const cube = new THREE.BoxGeometry(1, 1, 1)
+const headShape = new THREE.SphereGeometry(.2, 16, 12)
+const helmetShape = new THREE.SphereGeometry(.225, 16, 8, 0, Math.PI * 2, 0, 1.5)
+const targetShape = new THREE.CylinderGeometry(1.1, 1.1, 2.6, 8)
 
 function block(parent, surface, [width, height, depth], [x, y, z]) {
   const mesh = new THREE.Mesh(cube, surface)
@@ -38,7 +42,6 @@ export function createLights(scene, reach) {
 export class WarehouseView {
   constructor(day, method) {
     this.day = day
-    this.method = method
     this.root = new THREE.Group()
     this.width = (day.aisles - 1) * day.metresBetweenAisles
     this.depth = day.backCorridor
@@ -48,25 +51,26 @@ export class WarehouseView {
     block(this.root, materials.station, [2.6, .5, 1.5], [this.sceneX(0) - 2.3, .25, this.sceneZ(0) + .4])
     this.addShelves()
 
-    this.queue = new THREE.InstancedMesh(cube, material(0xffffff), day.arrivals.length)
-    this.queue.castShadow = this.queue.receiveShadow = true
-    this.queue.frustumCulled = false
-    this.queue.setColorAt(0, CARDBOARD)
-    this.root.add(this.queue)
-
-    this.pickers = method.pickers.map(picker => new PickerView(this, picker))
     this.route = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: VEST, side: THREE.DoubleSide }))
     this.route.visible = false
     this.root.add(this.route)
     this.targets = new THREE.Group()
     this.root.add(this.targets)
+    this.play(day, method)
   }
 
-  /** Replays another version of the same day in the same building. */
+  /** Shows another day in the same building. There may be more pickers and more orders than before. */
   play(day, method) {
     this.day = day
     this.method = method
-    this.pickers.forEach((view, i) => { view.picker = method.pickers[i] })
+    this.pickers?.forEach(picker => this.root.remove(picker.root))
+    this.pickers = method.pickers.map(picker => new PickerView(this, picker))
+    if (this.queue) { this.root.remove(this.queue); this.queue.dispose() }
+    this.queue = new THREE.InstancedMesh(cube, materials.box, day.arrivals.length)
+    this.queue.castShadow = this.queue.receiveShadow = true
+    this.queue.frustumCulled = false
+    this.queue.setColorAt(0, CARDBOARD)
+    this.root.add(this.queue)
   }
 
   sceneX(x) { return x - this.width / 2 }
@@ -101,12 +105,15 @@ export class WarehouseView {
   }
 
   updateQueue(now) {
-    const matrix = new THREE.Matrix4(), alreadyThere = new Map()
+    const matrix = new THREE.Matrix4(), alreadyThere = new Map(), pileSize = new Map()
     const waits = waitingAt(this.method, now).sort((a, b) => b.from - a.from) // the oldest in front, where late ones show
+    waits.forEach(wait => pileSize.set(wait.x, (pileSize.get(wait.x) ?? 0) + 1))
     waits.forEach((wait, index) => {
       const rank = alreadyThere.get(wait.x) ?? 0
       alreadyThere.set(wait.x, rank + 1)
-      const column = rank % 3, level = Math.floor(rank / 3) % 4, row = Math.floor(rank / 12)
+      // Three boxes wide and four high. Past eight rows, the pile grows higher instead of longer.
+      const levels = Math.max(4, Math.ceil(pileSize.get(wait.x) / 24))
+      const column = rank % 3, level = Math.floor(rank / 3) % levels, row = Math.floor(rank / 3 / levels)
       matrix.makeScale(1, .8, 1).setPosition(
         this.sceneX(wait.x) + (column - 1) * 1.12 - (wait.x === 0 ? 1.1 : 0), .4 + level * .83, this.sceneZ(0) + 2.7 + row * 1.12,
       )
@@ -152,21 +159,21 @@ class PickerView {
     this.trip = null
     // Pickers walk slightly apart. The model lets them cross freely, so this only avoids drawing one inside another.
     this.rank = picker.number - (warehouse.day.pickers + 1) / 2
-    this.lane = this.rank * .34
+    this.lane = this.rank * .34 * Math.min(1, 4 / warehouse.day.pickers)
 
     this.root = new THREE.Group()
     this.root.scale.setScalar(1.75) // larger than life, to be seen from far away
     this.legs = [-.14, .14].map(x => block(this.root, materials.trousers, [.2, .8, .22], [x, .4, 0]))
     block(this.root, materials.vest, [.56, .7, .34], [0, 1.13, 0])
     this.arms = [-.36, .36].map(x => block(this.root, materials.vest, [.14, .6, .16], [x, 1.12, .22]))
-    const head = new THREE.Mesh(new THREE.SphereGeometry(.2, 16, 12), materials.skin)
+    const head = new THREE.Mesh(headShape, materials.skin)
     head.position.y = 1.68
-    const helmet = new THREE.Mesh(new THREE.SphereGeometry(.225, 16, 8, 0, Math.PI * 2, 0, 1.5), materials.helmet)
+    const helmet = new THREE.Mesh(helmetShape, materials.helmet)
     helmet.position.y = 1.72
     this.root.add(head, helmet, this.createCart())
 
     // An invisible volume, easier to click than the person.
-    this.target = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 2.6, 8), new THREE.MeshBasicMaterial({ visible: false }))
+    this.target = new THREE.Mesh(targetShape, materials.hidden)
     this.target.position.set(0, 1, .3)
     this.root.add(this.target)
     warehouse.root.add(this.root)
@@ -179,7 +186,7 @@ class PickerView {
     block(cart, materials.cart, [.7, .06, .06], [0, 1, -.52])
     for (const x of [-.32, .32]) block(cart, materials.cart, [.06, .75, .06], [x, .65, -.52])
     this.boxes = Array.from({ length: this.warehouse.day.ordersPerBatch }, (_, i) =>
-      block(cart, material(CARDBOARD), [.34, .34, .44], [i % 2 ? .18 : -.18, .52 + Math.floor(i / 4) * .36, i % 4 < 2 ? .24 : -.24]))
+      block(cart, materials.freshBox, [.34, .34, .44], [i % 2 ? .18 : -.18, .52 + Math.floor(i / 4) * .36, i % 4 < 2 ? .24 : -.24]))
     return cart
   }
 
@@ -198,7 +205,7 @@ class PickerView {
       // Free pickers line up beside the packing station, or stand at the front of their own zone.
       const { home } = this.picker
       const sharesHome = this.warehouse.method.pickers.some(other => other !== this.picker && other.home.x === home.x)
-      x = this.warehouse.sceneX(home.x) + (sharesHome ? 3.2 + this.rank * 2.1 : 0)
+      x = this.warehouse.sceneX(home.x) + (sharesHome ? .05 + (this.picker.number - 1) * 2.1 : 0)
       z = this.warehouse.sceneZ(home.y) + .6
     }
 
@@ -216,7 +223,7 @@ class PickerView {
     this.boxes.forEach((box, i) => {
       const order = this.trip && now < this.trip.deliveredAt ? this.trip.orders[i] : undefined
       box.visible = order !== undefined
-      if (box.visible) box.material.color.copy(day.isLate(order, now) ? LATE : CARDBOARD)
+      if (box.visible) box.material = day.isLate(order, now) ? materials.lateBox : materials.freshBox
     })
   }
 }

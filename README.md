@@ -4,7 +4,7 @@ A small warehouse simulator in Kotlin. Pickers walk through the aisles to fetch 
 
 ![Three warehouses seen from above. Late orders pile up in red in the third one.](docs/view.png)
 
-The simulation engine is written here, in under forty lines, without a simulation library. The simulator needs nothing beyond the Kotlin standard library and the JDK; the 3D page uses Three.js.
+The simulation engine is written here, in two short files, without a simulation library. The simulator needs nothing beyond the Kotlin standard library. The same code runs on Java, for the terminal, and inside the browser, for the 3D page, which draws with Three.js.
 
 ## Result
 
@@ -59,12 +59,13 @@ Zones do not catch up. Their pickers are almost never held up, but congestion wa
 You need a JDK 21.
 
 ```
-./gradlew --quiet run                  # compare the methods over 30 days
-./gradlew --quiet run --args="1"       # one day in detail, here seed 1
-./gradlew --quiet run --args="aisles"  # compare again with other rules in the aisles
-./gradlew --quiet run --args="view"    # watch one day at http://localhost:8000
-./gradlew test                         # tests of the simulator
-node --test "web/*.test.js"            # tests of the page, needs Node 22
+./gradlew --quiet runJvm                  # compare the methods over 30 days
+./gradlew --quiet runJvm --args="1"       # one day in detail, here seed 1
+./gradlew --quiet runJvm --args="aisles"  # compare again with other rules in the aisles
+./gradlew --quiet view                    # the 3D view, at http://localhost:8000
+./gradlew allTests                        # tests of the simulator, on Java and on WebAssembly
+./gradlew page                            # the page and the simulator together, in build/page
+node --test "web/*.test.js"               # tests of the page, after the line above; needs Node 22
 ```
 
 On Windows, use `.\gradlew` instead of `./gradlew`.
@@ -73,27 +74,29 @@ On Windows, use `.\gradlew` instead of `./gradlew`.
 
 The three methods play the same day side by side, ten times faster than real time. Orders waiting for a picker pile up at the front, and turn red once they are late. Click a warehouse to get closer, then a picker to see the order, the route and the shelves still to visit. Drag the bar at the bottom to move through the day.
 
-The gear opens the rules of the aisles: wide or narrow, free or one way, how many people at once. The same day starts again from the same moment with the new rule.
+The gear opens the settings: the rules of the aisles, the number of pickers, the boxes per trip, the number of orders, and another day. After each change the simulator plays the whole day again with the three methods, and the page shows it from the same moment.
 
-The page decides nothing: it replays files written by the simulator, one for each set of rules, which record where each picker is and when. It shows seed 22, the day closest to the average of the 30 for one order at a time; `--args="view 7"` shows another one.
+The page decides nothing. The simulator, compiled to WebAssembly, runs beside it and gives back where each picker is and when; the page only draws that. The tests of the simulator run on both sides, so the figures of the page are those of the terminal. It needs a browser with WebAssembly garbage collection, which recent versions of Chrome, Edge, Firefox and Safari have.
+
+It starts with seed 22, the day closest to the average of the 30 for one order at a time.
 
 Pickers may be drawn on top of each other. In a wide aisle they are free to cross, and people are drawn larger than life to be seen from above.
 
 ## How it works
 
 1. `generateOrders` invents a day's orders from a seed, before anything is simulated. Every method then receives the same list.
-2. `Simulation` keeps a list of future events sorted by time. It takes the next one, moves the clock to it, and does what it says. Two events at the same instant are handled in the order they were scheduled.
+2. `Simulation` keeps a list of future events sorted by time. It takes the next one, moves the clock to it, and does what it says. Two events at the same instant are handled in the order they were scheduled. The sorted list is `PriorityQueue`, a binary heap.
 3. `WarehouseDay` reacts to two events: an order arrives, a picker returns. After each one, a free picker takes the oldest waiting orders, one or several depending on the method. `ZonedDay` does the same with one queue per zone, and boxes that move from zone to zone.
 4. `Warehouse` knows the floor: the shortest way between two stops, by the front or the back corridor, and the S-shaped order in which to visit the aisles. `Plan` lists what a picker sets out to do.
 5. `Traffic` lets the pickers follow their plans under the rules of `AisleRules`, one aisle at a time, and `Walk` records where each of them is and when.
 6. `DayReport` turns a day into figures, and `Comparison` puts the methods side by side, day by day.
-7. `DayFile` writes a day for the page in `web/`. There, `playback.js` finds what is happening at a given moment, and the other files draw it.
+7. `DayJson` describes a day for the page in `web/`, and `Engine` is the function the page calls. There, `playback.js` finds what is happening at a given moment, and the other files draw it.
 
-The same seed gives the same figures, to the last digit. Tests fix those of seed 1.
+The same seed gives the same figures, to the last digit, on Java and in the browser. `SeededRandom` follows the published algorithm of `java.util.Random` for that. Tests fix the figures of seed 1.
 
 ## Assumptions
 
-All settings are in [`Assumptions.kt`](src/main/kotlin/warehouse/Assumptions.kt). They are plausible values chosen for this project, **not measurements from a real warehouse or company**.
+All settings are in [`Assumptions.kt`](src/commonMain/kotlin/warehouse/Assumptions.kt). They are plausible values chosen for this project, **not measurements from a real warehouse or company**.
 
 | | |
 |---|---|

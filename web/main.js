@@ -1,8 +1,9 @@
 import * as THREE from 'three'
 import { OverheadCamera } from './camera.js'
 import { activityAt, clock, lateCount, prepare, waitingAt, HOUR, MINUTE } from './playback.js'
-import { CHOICES, choose, DEFAULT_RULES, fileFor } from './rules.js'
 import { createLights, WarehouseView } from './scene.js'
+import { CHOICES, choose, DEFAULT_SETTINGS, forSimulator } from './settings.js'
+import { simulate } from './simulator.js'
 import { Timeline } from './timeline.js'
 
 const SPEED = 10 // simulated seconds per real second
@@ -12,24 +13,15 @@ const ICONS = { play: 'M7 4l13 8-13 8z', pause: 'M6 4h4v16H6zM14 4h4v16h-4z' }
 const $ = selector => document.querySelector(selector)
 const prefersStillness = matchMedia('(prefers-reduced-motion: reduce)').matches
 
-/** Each file is downloaded once, when it is first needed. */
-const days = new Map()
-function load(rules) {
-  const file = fileFor(rules)
-  if (!days.has(file)) {
-    days.set(file, fetch(file).then(async response => {
-      if (!response.ok) throw new Error(`${file} is missing`)
-      return prepare(await response.json())
-    }))
-  }
-  return days.get(file)
-}
-
-let rules = DEFAULT_RULES
-let day = await load(rules).catch(error => {
-  $('#message').textContent = 'No day to show yet. Run: ./gradlew --quiet run --args="view"'
+let settings = DEFAULT_SETTINGS
+let day = await play(settings).catch(error => {
+  $('#message').textContent = 'The simulator could not start. It needs a recent browser.'
   throw error
 })
+
+async function play(settings) {
+  return prepare(await simulate(forSimulator(settings)))
+}
 
 // ---------- what is on screen
 
@@ -77,28 +69,35 @@ function lookAt(index) {
   timeline.drawCurves(close)
 }
 
-/** Plays the same day again with other rules, from the same moment. */
-async function follow(newRules) {
-  rules = newRules
-  showRules()
-  const newDay = await load(newRules)
-  if (rules !== newRules) return // another click came first
+/** Plays the day again with other settings, and shows it from the same moment. */
+async function change(newSettings) {
+  settings = newSettings
+  showSettings()
+  const newDay = await play(newSettings)
+  if (settings !== newSettings) return // another click came first
   day = newDay
   now = Math.min(now, day.end)
   shownTime = -Infinity
-  warehouses.forEach((warehouse, i) => warehouse.play(day, day.methods[i]))
+  const chosenNumber = chosen?.picker.number
+  warehouses.forEach((warehouse, i) => {
+    if (warehouse === chosen?.warehouse) chosen = null
+    warehouse.play(day, day.methods[i])
+    setText(warehouse.label.firstChild, warehouse.method.name)
+    if (chosenNumber && warehouse.index === close) chosen = warehouse.pickers[chosenNumber - 1] ?? null
+  })
   timeline.play(day)
   timeline.drawCurves(close)
 }
 
-function showRules() {
-  $('#rules').querySelectorAll('button').forEach(button => {
-    button.setAttribute('aria-pressed', rules[button.dataset.key] === button.dataset.value)
+function showSettings() {
+  $('#settings').querySelectorAll('button[data-key]').forEach(button => {
+    button.setAttribute('aria-pressed', settings[button.dataset.key] === button.dataset.value)
   })
+  setText($('#day'), `Day ${settings.day}`)
 }
 
-function openRules(open) {
-  $('#rules').classList.toggle('open', open)
+function openSettings(open) {
+  $('#settings').classList.toggle('open', open)
   $('#gear').setAttribute('aria-expanded', open)
 }
 
@@ -228,25 +227,31 @@ canvas.addEventListener('wheel', event => {
   overhead.zoomTowards(point, Math.exp(-event.deltaY * .001))
 }, { passive: false })
 
-for (const { key, title, options } of CHOICES) {
+function addGroup(title, buttons) {
   const group = document.createElement('section'), row = document.createElement('div')
-  group.append(Object.assign(document.createElement('h2'), { textContent: title }), row)
-  for (const value of Object.keys(options)) {
-    const button = Object.assign(document.createElement('button'), { textContent: options[value] })
-    Object.assign(button.dataset, { key, value })
-    button.onclick = () => follow(choose(rules, key, value))
-    row.append(button)
-  }
-  $('#rules').append(group)
+  const heading = Object.assign(document.createElement('h2'), { textContent: title })
+  row.append(...buttons.map(({ text, onclick, data }) => {
+    const button = Object.assign(document.createElement('button'), { textContent: text, onclick })
+    Object.assign(button.dataset, data)
+    return button
+  }))
+  group.append(heading, row)
+  $('#settings').append(group)
+  return heading
 }
-showRules()
-$('#gear').onclick = () => openRules(!$('#rules').classList.contains('open'))
+for (const { key, title, options } of CHOICES) {
+  addGroup(title, Object.keys(options).map(value =>
+    ({ text: options[value], data: { key, value }, onclick: () => change(choose(settings, key, value)) })))
+}
+addGroup('', [{ text: 'Another day', onclick: () => change({ ...settings, day: settings.day + 1 }) }]).id = 'day'
+showSettings()
+$('#gear').onclick = () => openSettings(!$('#settings').classList.contains('open'))
 $('#play').onclick = () => setPlaying(!playing)
 $('#back').onclick = () => lookAt(null)
 addEventListener('resize', layout)
 addEventListener('keydown', event => {
   if (event.code === 'Space' && event.target.tagName !== 'BUTTON') { event.preventDefault(); setPlaying(!playing) }
-  if (event.key === 'Escape') { if ($('#rules').classList.contains('open')) openRules(false); else if (chosen) chosen = null; else lookAt(null) }
+  if (event.key === 'Escape') { if ($('#settings').classList.contains('open')) openSettings(false); else if (chosen) chosen = null; else lookAt(null) }
 })
 
 // ---------- one image after another

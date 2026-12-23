@@ -17,9 +17,10 @@ button { padding: 0; border: 0; background: none; color: inherit; font: inherit;
 #scene.clickable { cursor: pointer; }
 
 /* Keeps the text readable when the camera is close. */
-body::before, body::after { content: ""; position: fixed; left: 0; right: 0; height: 170px; pointer-events: none; }
-body::before { top: 0; background: linear-gradient(#000c, #0000); }
-body::after { bottom: 0; background: linear-gradient(#0000, #000d 45%); }
+body::before, body::after { content: ""; position: fixed; left: 0; right: 0; pointer-events: none; }
+body::before { top: 0; z-index: 1; height: 210px; background: linear-gradient(#000 60%, #0000); opacity: 0; transition: opacity .3s; }
+body:has(#settings.open)::before { opacity: 1; }
+body::after { bottom: 0; height: 170px; background: linear-gradient(#0000, #000d 45%); }
 
 #message { position: fixed; inset: 0; z-index: 2; display: grid; place-items: center; padding: 32px; color: var(--dim); font-size: 18px; text-align: center; pointer-events: none; }
 #message:empty { display: none; }
@@ -35,14 +36,14 @@ body::after { bottom: 0; background: linear-gradient(#0000, #000d 45%); }
 #gear:hover svg, #gear[aria-expanded=true] svg { fill: var(--ink); }
 #gear[aria-expanded=true] svg { transform: rotate(45deg); }
 
-#rules { position: fixed; right: 92px; top: 18px; z-index: 2; display: flex; gap: 40px; visibility: hidden; opacity: 0; transition: opacity .3s, visibility .3s; }
-#rules.open { visibility: visible; opacity: 1; }
-#rules h2 { color: var(--dim); font-size: 14px; font-weight: 400; }
-#rules div { display: flex; gap: 16px; }
-.close #rules { right: 244px; }
-#rules button { padding: 3px 0; color: var(--done); font-size: 18px; transition: color .3s; }
-#rules button:hover { color: var(--ink); }
-#rules button[aria-pressed=true] { color: var(--vest); }
+#settings { position: fixed; right: 92px; top: 18px; z-index: 2; display: grid; grid-template-columns: repeat(4, auto); gap: 18px 40px; visibility: hidden; opacity: 0; transition: opacity .3s, visibility .3s; }
+#settings.open { visibility: visible; opacity: 1; }
+#settings h2 { color: var(--dim); font-size: 14px; font-weight: 400; }
+#settings div { display: flex; gap: 16px; }
+.close #settings { right: 244px; }
+#settings button { padding: 3px 0; color: var(--done); font-size: 18px; transition: color .3s; }
+#settings button:hover { color: var(--ink); }
+#settings button[aria-pressed=true] { color: var(--vest); }
 
 .name { position: fixed; left: 0; top: 0; z-index: 1; white-space: nowrap; transition: opacity .4s; }
 .name b { display: block; margin-bottom: 2px; font-size: 20px; font-weight: 600; }
@@ -69,7 +70,7 @@ body::after { bottom: 0; background: linear-gradient(#0000, #000d 45%); }
 #timeline input:focus-visible + canvas { outline: 2px solid var(--vest); outline-offset: 4px; }
 
 @media (max-width: 940px) {
-  #rules, .close #rules { left: 0; right: 0; top: 0; flex-direction: column; gap: 10px; padding: 84px 20px 28px; background: linear-gradient(#000 88%, #0000); }
+  #settings, .close #settings { left: 0; right: 0; top: 0; grid-template-columns: auto auto; justify-content: start; gap: 14px 36px; padding: 84px 20px 28px; background: linear-gradient(#000 88%, #0000); }
 }
 
 @media (max-width: 760px) {
