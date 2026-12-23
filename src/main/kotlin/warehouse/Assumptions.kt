@@ -1,0 +1,38 @@
+package warehouse
+
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+
+/**
+ * Every number the simulation depends on, in one place.
+ *
+ * These are invented, plausible values. None of them was measured in a real warehouse or comes
+ * from a real company. Change them here to simulate another warehouse.
+ */
+data class Assumptions(
+    // The building
+    val aisles: Int = 12,
+    val positionsPerAisle: Int = 30,
+    val metresBetweenAisles: Int = 3,
+    val metresBetweenPositions: Int = 1,
+
+    // The people
+    val pickers: Int = 4,
+    val timePerMetre: Duration = 800.milliseconds, // 1.25 m/s, a calm walk with a cart
+    val timePerPick: Duration = 10.seconds, // find the item, take it, scan it
+    val timePerOrder: Duration = 30.seconds, // take an empty box at the start, hand it over at the end
+
+    // The orders
+    val openingHour: Int = 8,
+    val ordersPerHour: List<Int> = listOf(40, 60, 80, 110, 90, 60, 60, 40),
+    val maxLinesPerOrder: Int = 5,
+    val promisedWithin: Duration = 15.minutes,
+) {
+    init {
+        require(aisles > 0 && positionsPerAisle > 0) { "The warehouse needs at least one shelf position" }
+        require(pickers > 0) { "Nobody would pick the orders" }
+        require(maxLinesPerOrder in 1..aisles * positionsPerAisle) { "An order cannot have more lines than there are products" }
+    }
+}
