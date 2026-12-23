@@ -25,6 +25,6 @@ class MethodTest {
         // Recomputed by a separate program that shares no code with this one.
         val metres = Method.entries.associateWith { method -> method.simulate(assumptions, orders).trips.sumOf { it.metres } }
 
-        assertEquals(mapOf(Method.ONE_AT_A_TIME to 63_614, Method.BATCHES to 56_338), metres)
+        assertEquals(mapOf(Method.ONE_AT_A_TIME to 63_614, Method.BATCHES to 56_338, Method.ZONES to 73_020), metres)
     }
 }

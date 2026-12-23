@@ -35,7 +35,7 @@ class DayReport(private val assumptions: Assumptions, result: DayResult) {
         appendLine("Orders            $orders ($lines items)")
         appendLine("Ready on time     $onTime of $orders (${percent(onTimeShare)}), promised within ${assumptions.promisedWithin}")
         appendLine("Distance walked   ${decimal(metres / 1000.0)} km, ${decimal(metresPerOrder)} m per order")
-        appendLine("Wait for a picker ${minutes(averageWait)} on average, ${minutes(longestWait)} at worst")
+        appendLine("Wait to be taken  ${minutes(averageWait)} on average, ${minutes(longestWait)} at worst")
         appendLine("Arrival to ready  ${minutes(averageLeadTime)} on average")
         appendLine("Pickers busy      ${percent(busyShare)} of the time")
         appendLine("Last order ready  ${clock(lastOrderReadyAt)}")
