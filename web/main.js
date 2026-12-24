@@ -3,8 +3,9 @@ import { OverheadCamera } from './camera.js'
 import { activityAt, clock, lateCount, prepare, salesByPosition, waitingAt, HOUR, MINUTE } from './playback.js'
 import { createLights, WarehouseView } from './scene.js'
 import { CHOICES, choose, DEFAULT_SETTINGS } from './settings.js'
-import { simulate } from './simulator.js'
+import { simulate, writeJournal } from './simulator.js'
 import { Timeline } from './timeline.js'
+import { zip } from './zip.js'
 
 const SPEED = 10 // simulated seconds per real second
 const START_CLOCK = 11.4 // just before the busiest hour, where the methods start to differ
@@ -51,6 +52,7 @@ let playing = !prefersStillness
 let close = null // index of the warehouse seen from close, or null for all of them
 let chosen = null // the picker whose trip is shown
 let heatMap = false // whether the shelves show what sells
+let exporting = false // whether CSV files are being written
 
 function lookAt(index) {
   close = index
@@ -72,7 +74,7 @@ async function change(newSettings) {
   showSettings()
   const newDay = prepare(await simulate(newSettings, progress => { if (settings === newSettings) showSearch(progress) }))
   if (settings !== newSettings) return // another click came first
-  $('#search').classList.remove('open')
+  if (!exporting) showProgress(null)
   day = newDay
   now = Math.min(now, day.end)
   shownTime = -Infinity
@@ -91,8 +93,13 @@ async function change(newSettings) {
 /** The simulator is swapping products to shorten the walks: show them moving. */
 function showSearch({ metresPerOrder, sales }) {
   warehouses.forEach(warehouse => warehouse.colourShelves(sales))
-  $('#search').classList.add('open')
-  setText($('#search'), `Swapping products: ${metresPerOrder.toFixed(1)} m per order`)
+  showProgress(`Swapping products: ${metresPerOrder.toFixed(1)} m per order`)
+}
+
+/** Says what the simulator is busy with, or nothing. */
+function showProgress(text) {
+  $('#progress').classList.toggle('open', text !== null)
+  if (text !== null) setText($('#progress'), text)
 }
 
 function colourShelves() {
@@ -104,6 +111,21 @@ function showHeatMap(shown) {
   heatMap = shown
   colourShelves()
   showSettings()
+}
+
+/** Saves everything that happened on the day shown, or on seven days from it, as CSV files in one archive. */
+async function exportDays(days) {
+  const { day: first } = settings
+  exporting = true
+  showProgress(`Writing ${days === 1 ? 'the day' : `${days} days`}`)
+  const files = await writeJournal(settings, days)
+  exporting = false
+  showProgress(null)
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(new Blob([zip(files)], { type: 'application/zip' }))
+  link.download = `pickwalk-day-${days === 1 ? first : `${first}-to-${first + days - 1}`}.zip`
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(link.href), 60_000)
 }
 
 function showSettings() {
@@ -258,13 +280,16 @@ function addGroup(title, buttons) {
   return heading
 }
 for (const { key, title, options } of CHOICES) {
+  if (key === 'storage') { // the day ends the first row
+    addGroup('', [{ text: 'Next', onclick: () => change({ ...settings, day: settings.day + 1 }) }]).id = 'day'
+    addGroup('Export CSV', [{ text: 'Day', onclick: () => exportDays(1) }, { text: 'Week', onclick: () => exportDays(7) }])
+  }
   const buttons = Object.keys(options).map(value =>
     ({ text: options[value], data: { key, value }, onclick: () => change(choose(settings, key, value)) }))
   addGroup(title, buttons).parentElement.id = `choose-${key}`
 }
 addGroup('Heat map', [['Off', false], ['On', true]].map(([text, shown]) =>
   ({ text, data: { key: 'heat', value: shown }, onclick: () => showHeatMap(shown) })))
-addGroup('', [{ text: 'Another day', onclick: () => change({ ...settings, day: settings.day + 1 }) }]).id = 'day'
 showSettings()
 $('#gear').onclick = () => openSettings(!$('#settings').classList.contains('open'))
 $('#play').onclick = () => setPlaying(!playing)

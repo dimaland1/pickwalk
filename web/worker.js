@@ -5,9 +5,13 @@ const STEP = 70 // milliseconds during which each step of the search stays on sc
 const engine = import('./engine/pickwalk.mjs')
 const searched = new Set() // directions for which a better storage was already looked for
 
-onmessage = async ({ data: { id, settings, search, oneWay } }) => {
+onmessage = async ({ data: { id, settings, search, oneWay, journalDays } }) => {
   try {
-    const { playDay, searchStorage } = await engine
+    const { playDay, searchStorage, writeJournal } = await engine
+    if (journalDays) {
+      postMessage({ id, result: JSON.parse(writeJournal(journalDays, ...settings)) })
+      return
+    }
     if (search && !searched.has(oneWay)) {
       let progress
       do {
@@ -18,7 +22,7 @@ onmessage = async ({ data: { id, settings, search, oneWay } }) => {
       } while (!progress.done)
       searched.add(oneWay)
     }
-    postMessage({ id, day: JSON.parse(playDay(...settings)) })
+    postMessage({ id, result: JSON.parse(playDay(...settings)) })
   } catch (error) {
     postMessage({ id, error: String(error) })
   }

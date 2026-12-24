@@ -33,6 +33,10 @@ fun searchAsJson(done: Boolean, metresPerOrder: Double, past: List<Basket>, stor
     )
 }
 
+/** Files by name. They only hold plain text, so line breaks are all there is to escape. */
+fun filesAsJson(files: Map<String, String>): String =
+    obj(*files.map { (name, text) -> name to "\"${text.replace("\n", "\\n")}\"" }.toTypedArray())
+
 private fun methodAsJson(name: String, day: DayResult) = obj(
     "name" to "\"$name\"",
     "readyAt" to list(day.pickedOrders.sortedBy { it.order.id }) { millis(it.readyAt) },

@@ -5,7 +5,7 @@ package warehouse
  * and undo the swap if they got longer. It starts from products stored as numbered, and is not
  * told that best sellers should be near the station.
  *
- * Each order is walked alone. A swap only changes the orders that contain one of the two products,
+ * Each order is walked alone, in S-shape. A swap only changes the orders that contain one of the two products,
  * so only those are measured again.
  */
 class StorageSearch(assumptions: Assumptions, past: List<Basket>) {

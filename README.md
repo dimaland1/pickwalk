@@ -32,6 +32,26 @@ One zone per picker, against one order at a time on the same day
 
 This does not mean zones are a bad idea in real warehouses. Here there is no conveyor between zones, and pickers handle one box at a time.
 
+### What if two pickers share a zone?
+
+Four pickers then work in two zones of six aisles, instead of four zones of three. The same 30 days, with four pickers and with six:
+
+```
+4 pickers                 ready on time   walked per order   arrival to ready    trips per order
+One zone per picker               35.7%            134.5 m           42.2 min               2.18
+2 pickers per zone                48.4%            134.5 m           23.8 min               1.62
+One order at a time               90.1%            117.5 m            6.6 min               1.00
+Up to 4 orders a trip            100.0%            103.0 m            4.2 min               0.77
+
+6 pickers                 ready on time   walked per order   arrival to ready    trips per order
+One zone per picker               76.1%            134.7 m           10.9 min               2.43
+2 pickers per zone                94.8%            134.4 m            5.6 min               1.97
+One order at a time              100.0%            117.5 m            2.7 min               1.00
+Up to 4 orders a trip            100.0%            114.6 m            2.8 min               0.95
+```
+
+**Two pickers per zone beat one, on each of the 30 days, but still lose to no zones at all.** They do not walk less. An order changes hands less often, and it waits for whichever of the two is free first. Even so, it still changes hands, and a picker can stand idle while the other zone is late.
+
 ### What if the aisles are narrow?
 
 Above, aisles are wide: pickers pass and cross each other freely. The same 30 days can be played with stricter rules. In a narrow aisle nobody passes, so one picker stuck behind another waits. One-way aisles go up and down in turn. And the number of pickers at once in an aisle can be limited, the next one waiting at its entrance.
@@ -70,6 +90,59 @@ Improved by the program         100.0%   56.9 m        100.0%   54.9 m         2
 
 **A program that improves the storage by itself barely beats the simple rule.** It starts from scattered products, swaps two of them, walks the past orders again, and undoes the swap if they got longer, 100,000 times. Nobody tells it that best sellers belong near the station, and it finds that out. On the past orders it saves 1.6 m per order over the rule, but on new days only 0.3 m, and it is shorter on 24 days of 30. Most of what it seemed to gain was learning the past by heart. It only looks at the distance of orders picked one at a time, so it does not help zones either.
 
+### Which route, and which orders together?
+
+Above, a picker walks in an S: up one aisle, down the next. When several orders wait, the oldest ones leave together. Both rules are easy to follow without a computer. Here each one meets a rule that needs one:
+
+- **Shortest route.** It may turn back in an aisle, or enter it by both ends to skip a long gap in the middle. In aisles walked both ways, it is found with the method Ratliff and Rosenthal published in 1983.
+- **Nearby orders.** The oldest order always leaves first. The others are chosen among the 20 oldest, one by one: each time, the one that lengthens the route the least.
+
+On the usual days, picking several orders together is already on time. So they are also played with half as many orders again, 810 a day:
+
+```
+Orders taken  Route        One order at a time     Up to 4 orders a trip
+oldest        S-shape      26.4% 117.1 m  52.2 min    60.6%  80.4 m  13.5 min
+oldest        shortest     28.4% 111.2 m  46.3 min    72.7%  75.8 m   9.6 min
+nearby        S-shape      26.4% 117.1 m  52.2 min    83.3%  78.0 m   9.2 min
+nearby        shortest     28.4% 111.2 m  46.3 min    89.8%  74.3 m   7.5 min
+```
+
+**On busy days, choosing which orders leave together helps more than walking the shortest route.** Nearby orders bring 23 more points on time, the shortest route 12, and both together 29. Each of the three is better on all 30 days. Yet the shortest route saves more metres. The two do not help the same orders: a group of nearby orders leaves sooner, but an order far from the others can wait longer. With the shortest route, the longest wait goes from 24 to 26 minutes when nearby orders are taken first.
+
+On the usual days, the shortest route takes one order at a time from 90.1% to 97.8% on time. Zones gain nothing: each picker has only three aisles, where the S is already almost the shortest.
+
+### Can a program run the floor?
+
+The rules above are fixed. The dispatcher compares possible trips instead. Each time a picker is free, it builds up to ten trips, gives each a score, exchanges orders one by one while the score rises, and sends the best one. The score is what the orders are worth for each hour of work: more when their promised time runs out, more for big orders, little for those already late.
+
+**Left alone, it cheats.** An early version kept 93% of the orders on time on the busiest days by abandoning the others, some for more than three hours. So one rule comes first: whatever leaves, the orders left behind must still be able to leave within 45 minutes.
+
+It was designed on 20 days, checked on 30 others, and then judged once on 30 days it had never played, with up to four orders per trip and the shortest route:
+
+```
+                              810 orders a day                945 orders a day
+Orders chosen by           on time  longest wait           on time  longest wait
+oldest orders                72.6%      22.4 min             45.6%      42.5 min
+nearby orders                89.6%      28.5 min             61.8%      43.3 min
+dispatcher                   97.9%      43.0 min             86.4%      43.0 min
+careless settings            95.0%      43.0 min             79.7%      45.5 min
+careless, tuning itself      97.2%      43.0 min             85.6%      43.9 min
+```
+
+**It beats the best simple rule on each of the 30 days**, by 8.2 points on average with 810 orders and 24.6 with 945. On the usual 540 orders, every rule is already at 100%.
+
+**Somebody pays for it.** With 945 orders a day, about 111 orders wait more than 30 minutes, against 53 with nearby orders. And big orders remain the ones most often late: 75% of those with five items are on time, 98% of those with one.
+
+**It can find its own settings.** Each evening, it plays its last five days again with one setting a little higher, then a little lower, and keeps what would have worked better. Started with careless settings, it catches up: over the last 10 days it does as well as the dispatcher tuned by hand, within 0.1 point. Started with good settings, it gains nothing.
+
+**What did not work.** Before choosing a trip, the dispatcher also imagined how the day would go on, by playing orders of past days forward in the simulator. It needed 20 times more computing and did slightly worse, so this is gone.
+
+The idea of scoring trips is not new. The dispatcher was improved in two rounds by three AI agents, a floor lead, a planner and a skeptic, who read the files of the training days and each proposed changes. Most were dropped after being measured. The program itself runs without any AI.
+
+### Everything that happened, as CSV files
+
+`orders.csv`, `trips.csv`, `hours.csv` and `decisions.csv` tell when each order arrived, waited and left, who carried it, and which trips the dispatcher compared before choosing. They can be saved from the page for a day or a week, with the settings on screen, or written from the terminal.
+
 ## Run it
 
 You need a JDK 21.
@@ -78,7 +151,11 @@ You need a JDK 21.
 ./gradlew --quiet runJvm                  # compare the methods over 30 days
 ./gradlew --quiet runJvm --args="1"       # one day in detail, here seed 1
 ./gradlew --quiet runJvm --args="aisles"  # compare again with other rules in the aisles
+./gradlew --quiet runJvm --args="zones"   # compare one and two pickers per zone
 ./gradlew --quiet runJvm --args="storage" # compare ways of storing the best sellers
+./gradlew --quiet runJvm --args="choices" # compare routes, and ways of grouping orders
+./gradlew --quiet runJvm --args="dispatcher" # compare the dispatcher with simple rules (a few minutes)
+./gradlew --quiet runJvm --args="journal 1 7 dispatcher 150 build/week" # seven busy days as CSV files
 ./gradlew --quiet view                    # the 3D view, at http://localhost:8000
 ./gradlew allTests                        # tests of the simulator, on Java and on WebAssembly
 ./gradlew page                            # the page and the simulator together, in build/page
@@ -91,7 +168,7 @@ On Windows, use `.\gradlew` instead of `./gradlew`.
 
 The three methods play the same day side by side, ten times faster than real time. Orders waiting for a picker pile up at the front, and turn red once they are late. Click a warehouse to get closer, then a picker to see the order, the route and the shelves still to visit. Drag the bar at the bottom to move through the day.
 
-The gear opens the settings: the rules of the aisles, the number of pickers, the boxes per trip, the number of orders, where the best sellers are stored, and another day. After each change the simulator plays the whole day again with the three methods, and the page shows it from the same moment.
+The gear opens the settings: the rules of the aisles, the number of pickers, how many share a zone, the boxes per trip, the number of orders, where the best sellers are stored, the route, which orders leave together, and the next day. After each change the simulator plays the whole day again with the three methods, and the page shows it from the same moment.
 
 The heat map shows how many items are taken at each position in the day. With "Improved", the products can be seen moving while the program looks for a better storage.
 
@@ -105,10 +182,10 @@ Pickers may be drawn on top of each other. In a wide aisle they are free to cros
 
 1. `generateBaskets` invents what customers ask for in a day from a seed, before anything is simulated. `Storage` says where each product is kept, which turns this into orders. Every method then receives the same list.
 2. `Simulation` keeps a list of future events sorted by time. It takes the next one, moves the clock to it, and does what it says. Two events at the same instant are handled in the order they were scheduled. The sorted list is `PriorityQueue`, a binary heap.
-3. `WarehouseDay` reacts to two events: an order arrives, a picker returns. After each one, a free picker takes the oldest waiting orders, one or several depending on the method. `ZonedDay` does the same with one queue per zone, and boxes that move from zone to zone.
-4. `Warehouse` knows the floor: the shortest way between two stops, by the front or the back corridor, and the S-shaped order in which to visit the aisles. `Plan` lists what a picker sets out to do.
+3. `WarehouseDay` reacts to two events: an order arrives, a picker returns. After each one, a free picker takes one or several waiting orders, depending on the method. `Batching` chooses which, or leaves it to the `Dispatcher`, which `SelfTuning` adjusts between two days. `ZonedDay` does the same with one queue per zone, and boxes that move from zone to zone.
+4. `Warehouse` knows the floor: the shortest way between two stops, by the front or the back corridor, and the S-shaped order in which to visit the aisles. `Router` gives the route, and `ShortestTour` finds the shortest one. `Plan` lists what a picker sets out to do.
 5. `Traffic` lets the pickers follow their plans under the rules of `AisleRules`, one aisle at a time, and `Walk` records where each of them is and when.
-6. `DayReport` turns a day into figures, and `Comparison` puts the methods side by side, day by day. `StorageSearch` is the program that swaps products.
+6. `DayReport` turns a day into figures, and `Comparison` puts the methods side by side, day by day. `StorageSearch` is the program that swaps products. `Journal` writes the CSV files.
 7. `DayJson` describes a day for the page in `web/`, and `Engine` is the function the page calls. There, `playback.js` finds what is happening at a given moment, and the other files draw it.
 
 The same seed gives the same figures, to the last digit, on Java and in the browser. `SeededRandom` follows the published algorithm of `java.util.Random` for that. Tests fix the figures of seed 1.
@@ -124,10 +201,12 @@ All settings are in [`Assumptions.kt`](src/commonMain/kotlin/warehouse/Assumptio
 | Pickers | 4, walking at 1.25 m/s |
 | Work | 10 s per item, 30 s per order, even when orders are picked together |
 | Cart | 4 orders at most, when picking together |
-| Zones | 3 aisles per picker, boxes carried by hand from one zone to the next |
+| Zones | one picker for 3 aisles unless pickers share a zone, boxes carried by hand from one zone to the next |
 | Orders | 540 a day, with a peak at 11:00, 1 to 5 items each |
 | Demand | every product sells equally well, unless best sellers are chosen; then the same favourites every day |
+| Route | S-shape, oldest orders first, unless another rule is chosen |
 | Promise | ready within 15 minutes of arriving |
+| Longest wait | the dispatcher lets no order wait more than 45 minutes for a picker, as long as that is possible |
 
 The values were set so that the busy hours put the pickers under pressure. The percentages describe this invented warehouse, nothing else.
 
@@ -140,11 +219,15 @@ The values were set so that the busy hours put the pickers under pressure. The p
 - Best sellers stay the same all year, and no two products are bought together more often than others.
 - Moving products to a better place takes no time.
 - The number of orders in each hour is fixed; only their moments and contents change with the seed.
-- The S-shape route is a simple rule, not the shortest possible route.
+- Finding the shortest route takes no time, and pickers follow it without a mistake.
+- The shortest route is the shortest walk. It does not look at who is already in an aisle.
+- The dispatcher knows how long a trip will last, except for the time lost behind other pickers.
+- The program that improves the storage measures walks in S-shape, whatever the route chosen.
 
 ## Next
 
-- What happens when more orders come in than the pickers can handle.
+- Trucks that leave at fixed times, instead of the same promise for every order.
+- A comparison with published results, on a public set of problems.
 
 ## Authorship
 

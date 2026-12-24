@@ -5,13 +5,16 @@ export const CHOICES = [
   { key: 'direction', title: 'Direction', options: { free: 'Free', oneway: 'One way' } },
   { key: 'people', title: 'People per aisle', options: { 1: '1', 2: '2', any: 'No limit' } },
   { key: 'pickers', title: 'Pickers', options: { 3: '3', 4: '4', 5: '5', 6: '6' } },
+  { key: 'team', title: 'Pickers per zone', options: { 1: '1', 2: '2' } },
   { key: 'boxes', title: 'Boxes per trip', options: { 2: '2', 4: '4', 6: '6' } },
-  { key: 'orders', title: 'Orders', options: { 75: 'Quiet', 100: 'Usual', 125: 'Busy' } },
+  { key: 'orders', title: 'Orders', options: { 75: 'Quiet', 100: 'Usual', 150: 'Busy', 175: 'Rush' } },
   { key: 'storage', title: 'Best sellers', options: { '': 'None', SCATTERED: 'Scattered', NEAR_STATION: 'Near the station', EVERY_AISLE: 'In every aisle', IMPROVED: 'Improved' } },
+  { key: 'route', title: 'Route', options: { sshape: 'S-shape', shortest: 'Shortest' } },
+  { key: 'batch', title: 'Orders taken', options: { OLDEST: 'Oldest', NEARBY: 'Nearby', DISPATCHER: 'Dispatcher' } },
 ]
 
 // Of days 1 to 30, day 22 is the closest to the average for one order at a time.
-export const DEFAULT_SETTINGS = { day: 22, width: 'wide', direction: 'free', people: 'any', pickers: '4', boxes: '4', orders: '100', storage: '' }
+export const DEFAULT_SETTINGS = { day: 22, width: 'wide', direction: 'free', people: 'any', pickers: '4', team: '1', boxes: '4', orders: '100', storage: '', route: 'sshape', batch: 'OLDEST' }
 
 /** In a narrow aisle walked both ways, two people would get stuck face to face. The simulator refuses it. */
 const isStuck = settings => settings.width === 'narrow' && settings.direction === 'free' && settings.people !== '1'
@@ -24,6 +27,7 @@ export function choose(settings, key, value) {
 }
 
 /** The same settings, in the order in which the simulator takes them (Engine.kt). */
-export function forSimulator({ day, pickers, boxes, orders, width, direction, people, storage }) {
-  return [day, Number(pickers), Number(boxes), Number(orders), width === 'wide', direction === 'oneway', people === 'any' ? 0 : Number(people), storage]
+export function forSimulator({ day, pickers, team, boxes, orders, width, direction, people, storage, route, batch }) {
+  return [day, Number(pickers), Number(team), Number(boxes), Number(orders), width === 'wide', direction === 'oneway', people === 'any' ? 0 : Number(people), storage,
+    route === 'shortest', batch]
 }

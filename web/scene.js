@@ -226,10 +226,10 @@ class PickerView {
       x = this.warehouse.sceneX(place.x)
       z = this.warehouse.sceneZ(place.y)
     } else {
-      // Free pickers line up beside the packing station, or stand at the front of their own zone.
+      // Free pickers line up beside the packing station, or stand at the front of their zone.
       const { home } = this.picker
-      const sharesHome = this.warehouse.method.pickers.some(other => other !== this.picker && other.home.x === home.x)
-      x = this.warehouse.sceneX(home.x) + (sharesHome ? .05 + (this.picker.number - 1) * 2.1 : 0)
+      const sameHome = this.warehouse.method.pickers.filter(other => other.home.x === home.x)
+      x = this.warehouse.sceneX(home.x) + (sameHome.length > 1 ? .05 + sameHome.indexOf(this.picker) * 2.1 : 0)
       z = this.warehouse.sceneZ(home.y) + .6
     }
 

@@ -22,10 +22,15 @@ data class Assumptions(
 
     // The people
     val pickers: Int = 4,
+    val pickersPerZone: Int = 1, // when pickers keep to a zone
     val timePerMetre: Duration = 800.milliseconds, // 1.25 m/s, a calm walk with a cart
     val timePerPick: Duration = 10.seconds, // find the item, take it, scan it
     val timePerOrder: Duration = 30.seconds, // half to take an empty box, half to hand it over
     val ordersPerBatch: Int = 4, // boxes on the cart, when orders are picked together
+    val route: RouteRule = RouteRule.S_SHAPE,
+    val batching: Batching = Batching.OLDEST,
+    val dispatcher: DispatcherSettings = DispatcherSettings(),
+    val longestWait: Duration = 45.minutes, // the dispatcher must not leave an order waiting longer
 
     // The orders
     val openingHour: Int = 8,
@@ -38,9 +43,13 @@ data class Assumptions(
         require(aisles > 0 && positionsPerAisle > 0) { "The warehouse needs at least one shelf position" }
         require(aisles > 1 || !aisleRules.oneWay) { "With a single one-way aisle, nobody could come back" }
         require(pickers > 0) { "Nobody would pick the orders" }
+        require(pickersPerZone > 0) { "Every zone needs a picker" }
         require(maxLinesPerOrder in 1..products) { "An order cannot have more lines than there are products" }
     }
 
     /** One product for each position. */
     val products: Int get() = aisles * positionsPerAisle
+
+    /** The same warehouse with more or fewer orders in every hour. */
+    fun withOrders(percent: Int) = copy(ordersPerHour = ordersPerHour.map { it * percent / 100 })
 }

@@ -3,9 +3,9 @@ package warehouse
 import kotlin.time.Duration
 
 /**
- * One day in which each picker keeps to their own zone, a few neighbouring aisles.
+ * One day in which pickers keep to their own zone, a few neighbouring aisles, alone or with others.
  *
- * An order starts in the farthest zone it needs. The picker there takes a box, fetches the items
+ * An order starts in the farthest zone it needs. A free picker there takes a box, fetches the items
  * of that zone, carries the box to the next zone the order needs, and walks back. The last picker
  * carries it to the packing station. There is no conveyor: boxes only move when someone carries them.
  *
@@ -21,19 +21,20 @@ class ZonedDay(private val assumptions: Assumptions, private val orders: List<Or
 
     private data class WaitingBox(val box: Box, val since: Duration)
 
-    private class Zone(val picker: Int, val handover: Point) {
+    private class Zone(val number: Int, val handover: Point, pickers: List<Int>) {
         val waitingBoxes = ArrayDeque<WaitingBox>()
-        var pickerIsFree = true
+        val freePickers = ArrayDeque(pickers)
     }
 
     private val warehouse = Warehouse(assumptions)
+    private val router = Router(assumptions, warehouse)
     private val simulation = Simulation()
     private val traffic = Traffic(warehouse, assumptions, simulation)
 
     // Zone 1 is nearest the packing station. Boxes are left in front of the last aisle of a zone,
     // the first one reached when coming from farther away.
     private val zones = (1..assumptions.aisles).groupBy(::zoneNumber).map { (number, aisles) ->
-        Zone(picker = number, handover = warehouse.frontOf(aisles.last()))
+        Zone(number, handover = warehouse.frontOf(aisles.last()), pickers = aisles.map(::pickerNumber).distinct())
     }
     private val trips = mutableListOf<Trip>()
     private val waits = mutableListOf<Wait>()
@@ -55,7 +56,7 @@ class ZonedDay(private val assumptions: Assumptions, private val orders: List<Or
 
     private fun pickerReturns(zone: Zone, trip: Trip) {
         trips += trip
-        zone.pickerIsFree = true
+        zone.freePickers.addLast(trip.picker)
         startNextTrip(zone)
     }
 
@@ -66,17 +67,17 @@ class ZonedDay(private val assumptions: Assumptions, private val orders: List<Or
     }
 
     private fun startNextTrip(zone: Zone) {
-        if (!zone.pickerIsFree || zone.waitingBoxes.isEmpty()) return
+        if (zone.freePickers.isEmpty() || zone.waitingBoxes.isEmpty()) return
         val (box, since) = zone.waitingBoxes.removeFirst()
-        zone.pickerIsFree = false
+        val picker = zone.freePickers.removeFirst()
         if (since < simulation.now) waits += Wait(box.order, zone.handover, from = since, until = simulation.now)
 
-        val (here, elsewhere) = box.toPick.partition { zoneNumber(it.location.aisle) == zone.picker }
+        val (here, elsewhere) = box.toPick.partition { zoneNumber(it.location.aisle) == zone.number }
         val destination = if (elsewhere.isEmpty()) warehouse.packingStation else nextZone(elsewhere).handover
 
         val plan = Plan(warehouse, start = zone.handover)
         plan.takeBoxes(1)
-        warehouse.route(here, farAisleFirst = true).forEach(plan::fetch)
+        router.route(here, from = zone.handover, to = destination).forEach(plan::fetch)
         plan.goTo(destination)
         plan.handOver(1)
         plan.goTo(zone.handover)
@@ -85,12 +86,16 @@ class ZonedDay(private val assumptions: Assumptions, private val orders: List<Or
         traffic.send(
             plan,
             onDelivery = { boxIsDelivered(delivered) },
-            onReturn = { walk -> pickerReturns(zone, Trip(zone.picker, listOf(box.order), walk)) },
+            onReturn = { walk -> pickerReturns(zone, Trip(picker, listOf(box.order), walk)) },
         )
     }
 
     /** Boxes travel towards the packing station, so the farthest zone comes first. */
     private fun nextZone(toPick: List<Item>): Zone = zones[zoneNumber(toPick.maxOf { it.location.aisle }) - 1]
 
-    private fun zoneNumber(aisle: Int): Int = 1 + (aisle - 1) * assumptions.pickers / assumptions.aisles
+    /** Neighbouring pickers share a zone. If the last one is left alone, their zone is smaller. */
+    private fun zoneNumber(aisle: Int): Int = 1 + (pickerNumber(aisle) - 1) / assumptions.pickersPerZone
+
+    /** Every picker brings the same number of aisles to their zone, or nearly. */
+    private fun pickerNumber(aisle: Int): Int = 1 + (aisle - 1) * assumptions.pickers / assumptions.aisles
 }

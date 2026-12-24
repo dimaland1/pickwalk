@@ -10,8 +10,10 @@ class MethodTest {
 
     @Test
     fun `whatever the method and the aisle rules, no order is lost and nobody is in two places at once`() {
-        for (rules in AisleRules.ALL) for (method in Method.entries) {
-            val day = method.simulate(assumptions.copy(aisleRules = rules), orders)
+        val sharedZones = assumptions.copy(pickersPerZone = 2)
+        val played = Method.entries.map { it to assumptions } + (Method.ZONES to sharedZones)
+        for (rules in AisleRules.ALL) for ((method, setting) in played) {
+            val day = method.simulate(setting.copy(aisleRules = rules), orders)
 
             assertEquals(orders, day.pickedOrders.map { it.order }.sortedBy { it.id }, "$method, $rules")
             day.trips.groupBy { it.picker }.values.forEach { trips ->
